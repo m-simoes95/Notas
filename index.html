@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f3f3f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Notas</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,8 @@
 /* ================= Tema ================= */
 :root{
   --bg:#f3f3f6; --surface:#ffffff; --surface2:#ececf1; --hover:rgba(0,0,0,.045);
-  --text:#1b1b1f; --muted:#7c7c84; --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.16); --raised:#ffffff; --modal:#ffffff; --scrim:rgba(20,20,28,.32);
+  --text:#1b1b1f; --muted:#7c7c84; --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.16); --raised:#ffffff; --modal:#ffffff; --scrim:rgba(20,20,28,.32); --pane:#ffffff;
+  --card-shadow:0 1px 2px rgba(0,0,0,.05); --card-shadow-hover:0 2px 10px rgba(0,0,0,.08);
   --accent:#e7802f; --accent-soft:rgba(231,128,47,.14); --accent-text:#fff;
   --danger:#d93a3a; --ok:#2f9e5b; --shadow:0 10px 30px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);
   --radius:14px; --ease:cubic-bezier(.2,.8,.2,1); --ease-in:cubic-bezier(.4,0,1,1);
@@ -24,18 +25,24 @@
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --bg:#000; --surface:#141416; --surface2:#222226; --hover:rgba(255,255,255,.06);
-  --text:#ececef; --muted:#8d8d95; --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.2); --raised:#3a3a41; --modal:#1c1c20; --scrim:rgba(0,0,0,.62);
-  --accent:#f08d3e; --accent-soft:rgba(240,141,62,.18);
-  --shadow:0 10px 30px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.4);
+  --bg:#101013; --surface:#1c1c21; --surface2:#27272e; --pane:#16161a; --hover:rgba(255,255,255,.055);
+  --text:#f1f1f4; --muted:#a1a1ab; --line:rgba(255,255,255,.075); --line-strong:rgba(255,255,255,.18);
+  --raised:#383840; --modal:#212127; --scrim:rgba(0,0,0,.62);
+  --accent:#f39a4f; --accent-soft:rgba(243,154,79,.16);
+  --card-shadow:0 0 0 1px rgba(255,255,255,.065),0 1px 2px rgba(0,0,0,.55);
+  --card-shadow-hover:0 0 0 1px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.5);
+  --shadow:0 0 0 1px rgba(255,255,255,.07),0 16px 40px rgba(0,0,0,.65);
   color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"]{
-    --bg:#000; --surface:#141416; --surface2:#222226; --hover:rgba(255,255,255,.06);
-    --text:#ececef; --muted:#8d8d95; --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.2); --raised:#3a3a41; --modal:#1c1c20; --scrim:rgba(0,0,0,.62);
-    --accent:#f08d3e; --accent-soft:rgba(240,141,62,.18);
-    --shadow:0 10px 30px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.4);
+    --bg:#101013; --surface:#1c1c21; --surface2:#27272e; --pane:#16161a; --hover:rgba(255,255,255,.055);
+    --text:#f1f1f4; --muted:#a1a1ab; --line:rgba(255,255,255,.075); --line-strong:rgba(255,255,255,.18);
+    --raised:#383840; --modal:#212127; --scrim:rgba(0,0,0,.62);
+    --accent:#f39a4f; --accent-soft:rgba(243,154,79,.16);
+    --card-shadow:0 0 0 1px rgba(255,255,255,.065),0 1px 2px rgba(0,0,0,.55);
+    --card-shadow-hover:0 0 0 1px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.5);
+    --shadow:0 0 0 1px rgba(255,255,255,.07),0 16px 40px rgba(0,0,0,.65);
     color-scheme:dark;
   }
 }
@@ -72,7 +79,7 @@ input,select,textarea{font:inherit;color:inherit}
 #app{display:grid;grid-template-columns:var(--sidebar-w) var(--list-w) 1fr;height:100vh;height:100dvh}
 .sidebar{background:var(--bg);display:flex;flex-direction:column;min-height:0;padding:10px 10px 8px}
 .listpane{background:var(--bg);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);position:relative}
-.editorpane{background:var(--surface);display:flex;flex-direction:column;min-height:0;position:relative}
+.editorpane{background:var(--pane);display:flex;flex-direction:column;min-height:0;position:relative}
 .scrim{display:none}
 
 /* ================= Sidebar ================= */
@@ -84,7 +91,7 @@ input,select,textarea{font:inherit;color:inherit}
   transition:background var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast)}
 .row:hover{background:var(--hover)}
 .row:active{transform:scale(.985)}
-.row.active{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05);font-weight:650}
+.row.active{background:var(--surface);box-shadow:var(--card-shadow);font-weight:650}
 .row .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .row .count{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .row .more{opacity:0;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted);transition:opacity var(--dur-fast)}
@@ -130,18 +137,18 @@ input,select,textarea{font:inherit;color:inherit}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 8px;scrollbar-width:none}
 .chips:empty{display:none}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--surface);font-size:13.5px;font-weight:600;
-  box-shadow:0 1px 2px rgba(0,0,0,.05);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast)}
+  box-shadow:var(--card-shadow);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast)}
 .chip:active{transform:scale(.95)}
 .chip .fdot{width:16px;height:16px}
 .list-scroll{flex:1;overflow:auto;min-height:0;padding:4px 10px 96px;position:relative;scrollbar-width:thin}
 .note-item{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin-bottom:8px;border-radius:var(--radius);background:var(--surface);
-  cursor:pointer;user-select:none;-webkit-user-select:none;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.04);
+  cursor:pointer;user-select:none;-webkit-user-select:none;position:relative;box-shadow:var(--card-shadow);
   transition:background var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),opacity var(--dur-fast),transform var(--dur-fast) var(--ease);
   -webkit-touch-callout:none}
-.note-item:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}
+.note-item:hover{box-shadow:var(--card-shadow-hover)}
 .note-item:active{transform:scale(.985)}
 .note-item.active{box-shadow:inset 0 0 0 2px var(--accent)}
-.note-item.selected{background:var(--accent-soft)}
+.note-item.selected{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-soft)}
 .note-item.is-dragging{opacity:.35;transform:scale(.97)}
 .note-item.pressing{transform:scale(.97);transition-duration:420ms}
 .ni-main{flex:1;min-width:0}
@@ -153,6 +160,8 @@ input,select,textarea{font:inherit;color:inherit}
 .ni-meta .tag{padding:1px 7px;border-radius:7px;background:var(--surface2)}
 .ni-meta .warn{color:var(--accent);font-weight:700}
 mark{background:rgba(255,200,0,.45);color:inherit;border-radius:3px;padding:0 1px}
+:root[data-theme="dark"] mark{background:rgba(255,190,60,.32)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"] mark{background:rgba(255,190,60,.32)}}
 .sel-dot{display:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);flex:none;margin-top:1px;
   transition:background var(--dur-fast),border-color var(--dur-fast),transform var(--dur-fast) var(--ease)}
 body.selecting .sel-dot{display:block}
@@ -206,7 +215,7 @@ body.selecting .selbar{transform:none;opacity:1;pointer-events:auto}
 .ed-title::placeholder{color:var(--muted);opacity:.6}
 .ed-meta{font-size:12.5px;color:var(--muted);padding-bottom:10px}
 .toolbar{position:sticky;top:0;z-index:3;display:flex;gap:2px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
-  padding:6px 8px;margin:0 -8px 8px;background:var(--surface);border-bottom:1px solid var(--line)}
+  padding:6px 8px;margin:0 -8px 8px;background:var(--pane);border-bottom:1px solid var(--line)}
 .toolbar .btn-i{width:38px;height:38px;flex:none}
 .toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
 .toolbar .txt{font-weight:800;font-size:14px}
@@ -741,7 +750,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
