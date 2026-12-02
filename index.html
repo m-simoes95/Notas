@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#f3f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Notas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* ================= Tema ================= */
+:root{
+  --bg:#f3f3f6; --surface:#ffffff; --surface2:#ececf1; --hover:rgba(0,0,0,.045);
+  --text:#1b1b1f; --muted:#7c7c84; --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.16); --raised:#ffffff; --modal:#ffffff; --scrim:rgba(20,20,28,.32);
+  --accent:#e7802f; --accent-soft:rgba(231,128,47,.14); --accent-text:#fff;
+  --danger:#d93a3a; --ok:#2f9e5b; --shadow:0 10px 30px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);
+  --radius:14px; --ease:cubic-bezier(.2,.8,.2,1); --ease-in:cubic-bezier(.4,0,1,1);
+  --dur:280ms; --dur-fast:180ms;
+  --note-fs:16px;
+  --sidebar-w:268px; --list-w:360px;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#000; --surface:#141416; --surface2:#222226; --hover:rgba(255,255,255,.06);
+  --text:#ececef; --muted:#8d8d95; --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.2); --raised:#3a3a41; --modal:#1c1c20; --scrim:rgba(0,0,0,.62);
+  --accent:#f08d3e; --accent-soft:rgba(240,141,62,.18);
+  --shadow:0 10px 30px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="auto"]{
+    --bg:#000; --surface:#141416; --surface2:#222226; --hover:rgba(255,255,255,.06);
+    --text:#ececef; --muted:#8d8d95; --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.2); --raised:#3a3a41; --modal:#1c1c20; --scrim:rgba(0,0,0,.62);
+    --accent:#f08d3e; --accent-soft:rgba(240,141,62,.18);
+    --shadow:0 10px 30px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+@media (prefers-reduced-motion:reduce){ :root{ --dur:1ms; --dur-fast:1ms; } }
+:root.no-motion{ --dur:1ms; --dur-fast:1ms; }
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent; overscroll-behavior:none}
+body{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.icon{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon.sm{width:18px;height:18px}
+.hidden{display:none!important}
+
+/* botões com resposta ao toque */
+.btn-i{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;
+  transition:background var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease),color var(--dur-fast)}
+.btn-i:hover{background:var(--hover)}
+.btn-i:active,.press:active{transform:scale(.92)}
+.btn-i.on{color:var(--accent);background:var(--accent-soft)}
+.btn .icon{width:18px;height:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:40px;padding:0 16px;border-radius:12px;background:var(--surface2);
+  font-weight:600;font-size:14px;transition:transform var(--dur-fast) var(--ease),background var(--dur-fast),opacity var(--dur-fast)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--accent);color:var(--accent-text)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;pointer-events:none}
+
+/* ================= Layout ================= */
+#app{display:grid;grid-template-columns:var(--sidebar-w) var(--list-w) 1fr;height:100vh;height:100dvh}
+.sidebar{background:var(--bg);display:flex;flex-direction:column;min-height:0;padding:10px 10px 8px}
+.listpane{background:var(--bg);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);position:relative}
+.editorpane{background:var(--surface);display:flex;flex-direction:column;min-height:0;position:relative}
+.scrim{display:none}
+
+/* ================= Sidebar ================= */
+.brand{display:flex;align-items:center;gap:10px;padding:8px 8px 14px;font-weight:800;font-size:20px;letter-spacing:-.2px}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.side-scroll{flex:1;overflow:auto;min-height:0;padding-bottom:12px;scrollbar-width:thin}
+.row{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 8px 0 calc(10px + var(--depth,0) * 16px);
+  border-radius:12px;cursor:pointer;user-select:none;position:relative;
+  transition:background var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast)}
+.row:hover{background:var(--hover)}
+.row:active{transform:scale(.985)}
+.row.active{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05);font-weight:650}
+.row .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.row .count{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.row .more{opacity:0;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted);transition:opacity var(--dur-fast)}
+.row:hover .more{opacity:1}
+@media (pointer:coarse){ .row .more{opacity:1} }
+.row .chev{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:var(--muted);margin-left:-4px;
+  transition:transform var(--dur) var(--ease)}
+.row .chev.empty{visibility:hidden}
+.tree-node.open > .row .chev{transform:rotate(90deg)}
+.children{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur) var(--ease)}
+.children > div{overflow:hidden;min-height:0}
+.tree-node.open > .children{grid-template-rows:1fr}
+.fdot{width:20px;height:20px;flex:none;color:var(--fc,var(--muted));fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sec-head{display:flex;align-items:center;justify-content:space-between;padding:14px 8px 4px 12px;font-size:12.5px;font-weight:700;
+  color:var(--muted);text-transform:uppercase;letter-spacing:.6px;border-radius:10px}
+.sec-head .btn-i{width:30px;height:30px}
+.divider{height:1px;background:var(--line);margin:8px 6px}
+.side-foot{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.sync-chip{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border-radius:12px;font-size:13px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background var(--dur-fast)}
+.sync-chip:hover{background:var(--hover)}
+.sync-chip.warn{color:var(--accent);font-weight:600}
+.sync-chip.err{color:var(--danger)}
+.sync-chip .spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* alvo de arrastar */
+.drop-hover{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important;transform:scale(1.02)}
+.drop-pulse{animation:pulse 520ms var(--ease)}
+@keyframes pulse{0%{background:var(--accent-soft);transform:scale(1.04)}100%{transform:scale(1)}}
+
+/* ================= Lista ================= */
+.list-head{padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.lh-top{display:flex;align-items:center;gap:6px;min-height:40px}
+.lh-title{flex:1;min-width:0}
+.lh-title h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh-title .sub{font-size:13px;color:var(--muted);margin-top:2px}
+.menu-btn{display:none}
+.search{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:12px;background:var(--surface2);color:var(--muted);
+  transition:box-shadow var(--dur-fast) var(--ease)}
+.search:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:15px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 8px;scrollbar-width:none}
+.chips:empty{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--surface);font-size:13.5px;font-weight:600;
+  box-shadow:0 1px 2px rgba(0,0,0,.05);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast)}
+.chip:active{transform:scale(.95)}
+.chip .fdot{width:16px;height:16px}
+.list-scroll{flex:1;overflow:auto;min-height:0;padding:4px 10px 96px;position:relative;scrollbar-width:thin}
+.note-item{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin-bottom:8px;border-radius:var(--radius);background:var(--surface);
+  cursor:pointer;user-select:none;-webkit-user-select:none;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.04);
+  transition:background var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),opacity var(--dur-fast),transform var(--dur-fast) var(--ease);
+  -webkit-touch-callout:none}
+.note-item:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}
+.note-item:active{transform:scale(.985)}
+.note-item.active{box-shadow:inset 0 0 0 2px var(--accent)}
+.note-item.selected{background:var(--accent-soft)}
+.note-item.is-dragging{opacity:.35;transform:scale(.97)}
+.note-item.pressing{transform:scale(.97);transition-duration:420ms}
+.ni-main{flex:1;min-width:0}
+.ni-title{font-weight:650;font-size:15.5px;line-height:1.3;display:flex;align-items:center;gap:6px}
+.ni-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni-title .icon{width:15px;height:15px;color:var(--accent);flex:none}
+.ni-snippet{color:var(--muted);font-size:13.5px;line-height:1.4;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ni-meta{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:6px;align-items:center}
+.ni-meta .tag{padding:1px 7px;border-radius:7px;background:var(--surface2)}
+.ni-meta .warn{color:var(--accent);font-weight:700}
+mark{background:rgba(255,200,0,.45);color:inherit;border-radius:3px;padding:0 1px}
+.sel-dot{display:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);flex:none;margin-top:1px;
+  transition:background var(--dur-fast),border-color var(--dur-fast),transform var(--dur-fast) var(--ease)}
+body.selecting .sel-dot{display:block}
+.note-item.selected .sel-dot{background:var(--accent);border-color:var(--accent);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
+.empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 24px;animation:edIn var(--dur) var(--ease)}
+.es-badge{width:72px;height:72px;border-radius:24px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:16px}
+.es-badge .icon{width:34px;height:34px;stroke-width:1.6}
+.es-badge.neutral{background:var(--surface2);color:var(--muted)}
+.es-title{font-size:16px;font-weight:700;color:var(--text)}
+.es-sub{font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.45;max-width:260px}
+.es-actions{display:flex;flex-direction:column;gap:8px;width:100%;max-width:240px;margin-top:20px}
+.es-actions .btn{width:100%;justify-content:center}
+.trash-note{font-size:12.5px;color:var(--muted);padding:0 16px 8px}
+
+.fab{position:absolute;right:20px;bottom:22px;width:58px;height:58px;border-radius:18px;background:var(--accent);color:#fff;display:grid;place-items:center;
+  box-shadow:0 8px 22px rgba(231,128,47,.45);transition:transform var(--dur) var(--ease),opacity var(--dur)}
+.fab:active{transform:scale(.9)}
+.fab .icon{width:26px;height:26px;stroke-width:2.2}
+body.selecting .fab{transform:scale(0);opacity:0}
+
+/* barra de seleção */
+.selbar{position:absolute;left:10px;right:10px;top:10px;z-index:5;display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:16px;
+  background:var(--surface);box-shadow:var(--shadow);transform:translateY(-130%);opacity:0;pointer-events:none;
+  transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+body.selecting .selbar{transform:none;opacity:1;pointer-events:auto}
+.selbar .cnt{flex:1;font-weight:700;padding-left:8px;font-size:15px}
+.selbar .act{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:4px 8px;border-radius:10px;min-width:56px;transition:background var(--dur-fast),transform var(--dur-fast)}
+.selbar .act:hover{background:var(--hover)}
+.selbar .act:active{transform:scale(.92)}
+.selbar .act.danger{color:var(--danger)}
+
+/* ================= Editor ================= */
+.ed-empty{flex:1;display:grid;place-items:center;text-align:center}
+.ed-empty .es-badge{width:84px;height:84px;border-radius:28px;margin:0 auto 16px}
+.ed-empty .es-badge .icon{width:40px;height:40px}
+.ed-empty .es-sub{max-width:320px}
+.ed-empty .kbd{display:inline-block;margin-top:14px;padding:4px 10px;border-radius:8px;background:var(--surface2)}
+.ed-wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.ed-top{display:flex;align-items:center;gap:4px;padding:10px 12px 4px}
+.ed-back{display:none}
+.ed-folder{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--surface2);font-size:13px;font-weight:600;max-width:55%;
+  transition:transform var(--dur-fast) var(--ease)}
+.ed-folder:active{transform:scale(.95)}
+.ed-folder span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-folder .fdot{width:16px;height:16px}
+.spacer{flex:1}
+.ed-scroll{flex:1;overflow:auto;min-height:0;scrollbar-width:thin}
+.ed-inner{max-width:780px;margin:0 auto;padding:8px 28px 120px}
+.ed-title{width:100%;border:0;outline:0;background:transparent;font-size:calc(var(--note-fs) * 1.6);font-weight:800;letter-spacing:-.4px;padding:10px 0 2px;color:var(--text)}
+.ed-title::placeholder{color:var(--muted);opacity:.6}
+.ed-meta{font-size:12.5px;color:var(--muted);padding-bottom:10px}
+.toolbar{position:sticky;top:0;z-index:3;display:flex;gap:2px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+  padding:6px 8px;margin:0 -8px 8px;background:var(--surface);border-bottom:1px solid var(--line)}
+.toolbar .btn-i{width:38px;height:38px;flex:none}
+.toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
+.toolbar .txt{font-weight:800;font-size:14px}
+.banner{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);display:flex;align-items:center;gap:10px;font-size:14px}
+.banner .spacer{flex:1}
+
+.note-body{outline:0;font-size:var(--note-fs);line-height:1.6;min-height:50vh;word-wrap:break-word;overflow-wrap:anywhere;caret-color:var(--accent)}
+.note-body:empty::before{content:attr(data-ph);color:var(--muted);opacity:.6}
+.note-body p{margin:0 0 .35em}
+.note-body h2{font-size:1.45em;margin:.8em 0 .3em;line-height:1.25;letter-spacing:-.3px}
+.note-body h3{font-size:1.15em;margin:.7em 0 .25em;line-height:1.3}
+.note-body ul,.note-body ol{margin:.2em 0 .5em;padding-left:1.5em}
+.note-body li{margin:.12em 0}
+.note-body ul.checklist{list-style:none;padding-left:0}
+.note-body ul.checklist > li{position:relative;padding-left:2em;transition:color var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.note-body ul.checklist > li::before{content:"";position:absolute;left:.15em;top:.28em;width:1.05em;height:1.05em;border-radius:.3em;border:2px solid var(--muted);
+  box-sizing:border-box;transition:background var(--dur-fast) var(--ease),border-color var(--dur-fast),transform var(--dur) var(--ease);cursor:pointer}
+.note-body ul.checklist > li[data-checked="true"]{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--muted)}
+.note-body ul.checklist > li[data-checked="true"]::before{background:var(--accent);border-color:var(--accent);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  background-size:80%;background-position:center;background-repeat:no-repeat}
+.note-body ul.checklist > li.pop::before{transform:scale(1.25)}
+.note-body img{display:block;max-width:100%;height:auto;border-radius:10px;background:#fff;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.note-body a{color:var(--accent)}
+.note-body[contenteditable="false"]{opacity:.8}
+.ed-anim{animation:edIn var(--dur) var(--ease)}
+@keyframes edIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ================= Arrastar ================= */
+.drag-ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;display:flex;align-items:center;gap:10px;max-width:280px;padding:10px 14px;border-radius:14px;
+  background:var(--surface);box-shadow:var(--shadow);font-weight:650;font-size:14px;will-change:transform}
+.drag-ghost span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drag-ghost .badge{flex:none;min-width:24px;height:24px;border-radius:12px;background:var(--accent);color:#fff;font-size:12.5px;display:grid;place-items:center;padding:0 7px}
+.fly-layer{position:fixed;inset:0;pointer-events:none;z-index:90}
+
+/* ================= Menus, diálogos, toast ================= */
+.overlay{position:fixed;inset:0;z-index:200;background:var(--scrim);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);display:grid;place-items:center;padding:20px;
+  animation:fadeIn var(--dur) var(--ease)}
+.overlay.closing{animation:fadeOut var(--dur-fast) var(--ease-in) forwards}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes fadeOut{to{opacity:0}}
+.modal{width:min(460px,100%);max-height:min(90vh,860px);display:flex;flex-direction:column;background:var(--modal);border-radius:24px;box-shadow:var(--shadow),inset 0 0 0 1px var(--line);
+  animation:popIn var(--dur) var(--ease)}
+.overlay.closing .modal{animation:popOut var(--dur-fast) var(--ease-in) forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.94) translateY(8px)}}
+@keyframes popOut{to{opacity:0;transform:scale(.96)}}
+.modal h2{margin:0;padding:22px 22px 6px;font-size:19px;font-weight:750}
+.modal .mbody{padding:8px 22px 6px;overflow:auto;font-size:14.5px;line-height:1.5}
+.modal .mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px 18px}
+.field{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.input{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:0 12px;outline:0;font-size:15px;transition:box-shadow var(--dur-fast)}
+.input:focus{box-shadow:0 0 0 2px var(--accent)}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.45}
+.err-text{color:var(--danger);font-size:13px;min-height:18px}
+.modal.wide{width:min(560px,100%)}
+.set-sec{background:var(--surface2);border-radius:18px;padding:14px 16px 12px;margin-bottom:12px}
+.set-sec h3{margin:0 0 6px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.set-sec h3 .icon{width:18px;height:18px;color:var(--accent)}
+.set-sec .seg{background:var(--bg)}
+.set-sec .input{background:var(--bg)}
+.set-sec .fs-preview{background:var(--bg)}
+.set-sec .btn:not(.primary){background:var(--raised)}
+.set-foot{text-align:center;font-size:12.5px;color:var(--muted);padding:2px 0 4px}
+.seg{display:flex;background:var(--surface2);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;height:36px;border-radius:9px;font-size:13.5px;font-weight:600;transition:background var(--dur-fast),box-shadow var(--dur-fast)}
+.seg button.on{background:var(--raised);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.seg button:not(.on){color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;--p:30%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p),var(--line-strong) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p),var(--line-strong) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35),0 0 0 4px var(--accent-soft);transition:transform var(--dur-fast) var(--ease)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+.fs-head{display:flex;justify-content:space-between;align-items:baseline}
+.fs-head b{color:var(--text);font-variant-numeric:tabular-nums}
+.fs-preview{padding:10px 12px;border-radius:12px;background:var(--surface2);margin-top:8px;line-height:1.5}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.palette{display:flex;gap:8px;flex-wrap:wrap;padding:6px 4px}
+.palette button{width:28px;height:28px;border-radius:50%;transition:transform var(--dur-fast) var(--ease);box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.palette button:hover{transform:scale(1.15)}
+.palette button.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text)}
+
+.popmenu{position:fixed;z-index:210;min-width:210px;padding:6px;border-radius:16px;background:var(--modal);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);
+  transform-origin:top left;animation:menuIn var(--dur-fast) var(--ease)}
+.popmenu.closing{animation:menuOut 120ms var(--ease-in) forwards}
+@keyframes menuIn{from{opacity:0;transform:scale(.9)}}
+@keyframes menuOut{to{opacity:0;transform:scale(.95)}}
+.popmenu .mi{display:flex;align-items:center;gap:12px;width:100%;height:42px;padding:0 12px;border-radius:10px;font-size:14.5px;text-align:left;transition:background var(--dur-fast)}
+.popmenu .mi:hover{background:var(--hover)}
+.popmenu .mi.danger{color:var(--danger)}
+.popmenu .msep{height:1px;background:var(--line);margin:4px 6px}
+
+.tree-pick{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
+.tree-pick .row{min-height:44px}
+
+.toast-host{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:calc(100vw - 24px)}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:12px 14px 12px 18px;border-radius:14px;background:#26262b;color:#fff;font-size:14px;box-shadow:var(--shadow);
+  animation:toastIn var(--dur) var(--ease)}
+.toast.closing{animation:toastOut var(--dur-fast) var(--ease-in) forwards}
+.toast button{color:#ffb070;font-weight:700;padding:6px 8px;border-radius:8px}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(10px)}}
+
+/* ================= Celular ================= */
+@media (max-width:860px){
+  #app{display:block;position:relative;height:100vh;height:100dvh;overflow:hidden}
+  .listpane{position:absolute;inset:0;border-right:0;transition:transform var(--dur) var(--ease),filter var(--dur) var(--ease)}
+  .editorpane{position:absolute;inset:0;z-index:20;transform:translateX(100%);transition:transform var(--dur) var(--ease);box-shadow:-10px 0 30px rgba(0,0,0,.12);visibility:hidden}
+  body.note-open .editorpane{transform:none;visibility:visible}
+  body.note-open .listpane{transform:translateX(-22%);filter:brightness(.85)}
+  body.note-closing .editorpane{visibility:visible}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:min(86vw,320px);z-index:40;background:var(--surface);transform:translateX(-102%);
+    transition:transform var(--dur) var(--ease);box-shadow:var(--shadow);padding-top:max(10px,env(safe-area-inset-top))}
+  body.drawer-open .sidebar{transform:none}
+  .scrim{display:block;position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease)}
+  body.drawer-open .scrim{opacity:1;pointer-events:auto}
+  .row.active{background:var(--accent-soft)}
+  .menu-btn{display:inline-flex}
+  .ed-back{display:inline-flex}
+  .ed-inner{padding:4px 16px 120px}
+  .list-head{padding-top:max(12px,env(safe-area-inset-top))}
+  .ed-top{padding-top:max(8px,env(safe-area-inset-top))}
+  .selbar{top:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateY(140%)}
+  .modal-sheet{place-items:end center;padding:0}
+  .modal-sheet .modal{width:100%;border-radius:22px 22px 0 0;animation:sheetIn var(--dur) var(--ease);padding-bottom:env(safe-area-inset-bottom)}
+  .modal-sheet.closing .modal{animation:sheetOut var(--dur-fast) var(--ease-in) forwards}
+  .toast-host{bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+@keyframes sheetIn{from{transform:translateY(100%)}}
+@keyframes sheetOut{to{transform:translateY(100%)}}
+@media (min-width:861px){ .fab{display:none} }
+@media (min-width:861px) and (max-width:1180px){ :root{--sidebar-w:230px;--list-w:300px} }
+
+/* visibilidade por tamanho de tela */
+@media (min-width:861px){ .mobile-only{display:none!important} }
+@media (max-width:860px){ .desktop-only{display:none!important} }
+body.dragging-any, body.dragging-any *{cursor:grabbing!important;user-select:none!important}
+.logo .icon{width:18px;height:18px;stroke:#fff;stroke-width:2}
+.search [data-icon] .icon{width:19px;height:19px}
+.sel-actions-wrap{display:flex;gap:2px}
+.mi .chk{margin-left:auto;color:var(--accent)}
+.kbd{font-size:12px;color:var(--muted)}
+
+/* barra lateral sem pastas */
+.new-folder-cta{display:flex;align-items:center;gap:10px;width:calc(100% - 8px);margin:4px 4px 0;height:44px;padding:0 12px;border-radius:12px;
+  border:1.5px dashed var(--line-strong);color:var(--muted);font-size:14px;font-weight:600;transition:border-color var(--dur-fast),color var(--dur-fast),background var(--dur-fast),transform var(--dur-fast) var(--ease)}
+.new-folder-cta:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.new-folder-cta:active{transform:scale(.98)}
+.new-folder-cta .icon{width:20px;height:20px}
+
+.palette button.none{background:linear-gradient(135deg,transparent calc(50% - 1px),var(--muted) calc(50% - 1px),var(--muted) calc(50% + 1px),transparent calc(50% + 1px)),var(--surface2)!important}
+
+.mhead{display:flex;align-items:center;gap:8px;padding:18px 14px 6px 22px}
+.mhead h2{padding:0;flex:1}
+.modal.wide .mbody{padding-bottom:18px}
+.act-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.act-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;background:var(--bg);text-align:left;
+  transition:background var(--dur-fast),transform var(--dur-fast) var(--ease)}
+.act-row:hover{background:var(--hover)}
+.act-row:active{transform:scale(.985)}
+.act-row .ai{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.act-row .ai .icon{width:19px;height:19px}
+.act-row .at{font-weight:650;font-size:14.5px}
+.act-row .ad{font-size:12.5px;color:var(--muted);margin-top:1px}
+.act-row .chev{margin-left:auto;color:var(--muted);width:18px;height:18px}
+
+.set-grid{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+@media (max-width:520px){.set-grid{grid-template-columns:1fr;gap:0}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo" data-icon="logo"></div>Notas</div>
+    <div class="side-scroll">
+      <div id="nav"></div>
+      <div class="sec-head" data-drop-folder="__root"><span>Pastas</span><button class="btn-i" id="btn-new-folder" title="Nova pasta" data-icon="folderPlus"></button></div>
+      <div id="tree"></div>
+    </div>
+    <div class="side-foot">
+      <button class="sync-chip" id="sync-chip"></button>
+      <button class="btn-i" id="btn-settings" title="Configurações" data-icon="settings"></button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <section class="listpane" id="listpane">
+    <div class="selbar" id="selbar">
+      <button class="btn-i" id="sel-cancel" title="Cancelar seleção" data-icon="x"></button>
+      <span class="cnt" id="sel-count"></span>
+      <div id="sel-actions" style="display:flex;gap:2px"></div>
+    </div>
+    <div class="list-head">
+      <div class="lh-top">
+        <button class="btn-i menu-btn" id="btn-menu" title="Pastas" data-icon="menu"></button>
+        <div class="lh-title"><h1 id="lh-title">Notas</h1><div class="sub" id="lh-sub"></div></div>
+        <button class="btn-i mobile-only" id="sync-mini" title="Sincronização"></button>
+        <button class="btn-i" id="btn-sort" title="Ordenar" data-icon="sort"></button>
+        <button class="btn-i desktop-only" id="btn-new" title="Nova nota" data-icon="plus"></button>
+      </div>
+      <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Pesquisar em todas as notas" autocomplete="off" enterkeyhint="search"></label>
+    </div>
+    <div class="trash-note hidden" id="trash-note">As notas ficam na lixeira por 30 dias e depois são apagadas. <button class="btn ghost" id="btn-empty-trash" style="height:30px;padding:0 8px;color:var(--danger)">Esvaziar lixeira</button></div>
+    <div class="chips" id="chips"></div>
+    <div class="list-scroll" id="list"></div>
+    <button class="fab" id="fab" aria-label="Nova nota" data-icon="plus"></button>
+  </section>
+
+  <section class="editorpane" id="editor"></section>
+</div>
+<div class="toast-host" id="toasts"></div>
+<input type="file" id="file-img" accept="image/*" hidden>
+<input type="file" id="file-docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+<input type="file" id="file-backup" accept=".json,application/json" hidden>
+<script>
+/* ================= Importador de Word (.docx) =================
+   Lê o .docx exportado pelo Samsung Notes, incluindo os blocos embutidos
+   (w:altChunk → word/afchunkN.docx), que guardam parte do conteúdo.
+   Independente do resto do app: recebe um DOMParser e devolve {title, html, date, stats}. */
+const Importer = (() => {
+  const W_REL_FULLPAGE_CX = 7400000, W_REL_FULLPAGE_CY = 10400000; // imagem de fundo (folha pautada) ocupa a página A4 inteira
+
+  async function inflateRaw(u8) {
+    const ds = new DecompressionStream('deflate-raw');
+    const stream = new Blob([u8]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  function readZip(input) {
+    const u8 = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('não parece um arquivo .docx válido');
+    const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+    const files = new Map();
+    let p = cdOff;
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+      files.set(name.replace(/^\//, ''), { method, csize, lho });
+      p += 46 + nlen + xlen + clen;
+    }
+    const norm = n => String(n).replace(/^\//, '');
+    return {
+      names: () => [...files.keys()],
+      async bytes(n) {
+        const f = files.get(norm(n));
+        if (!f) return null;
+        const ln = dv.getUint16(f.lho + 26, true), lx = dv.getUint16(f.lho + 28, true);
+        const start = f.lho + 30 + ln + lx;
+        const data = u8.subarray(start, start + f.csize);
+        if (f.method === 0) return data.slice();
+        if (f.method === 8) return inflateRaw(data);
+        throw new Error('compressão não suportada');
+      },
+      async text(n) {
+        const b = await this.bytes(n);
+        return b ? new TextDecoder().decode(b).replace(/^﻿/, '') : null;
+      }
+    };
+  }
+
+  const kids = el => Array.from(el.childNodes || []).filter(n => n.nodeType === 1);
+  const child = (el, name) => el ? kids(el).find(k => k.nodeName === name) || null : null;
+  const attr = (el, name) => el ? el.getAttribute(name) : null;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function b64(u8) {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  function resolveTarget(target) {
+    if (!target) return null;
+    if (target.startsWith('/')) return target.slice(1);
+    const out = [];
+    for (const part of ('word/' + target).split('/')) {
+      if (part === '..') out.pop(); else if (part && part !== '.') out.push(part);
+    }
+    return out.join('/');
+  }
+
+  async function readRels(zip, parser) {
+    const m = new Map();
+    const x = await zip.text('word/_rels/document.xml.rels');
+    if (!x) return m;
+    const d = parser.parseFromString(x, 'application/xml');
+    for (const r of Array.from(d.getElementsByTagName('Relationship'))) m.set(r.getAttribute('Id'), resolveTarget(r.getAttribute('Target')));
+    return m;
+  }
+
+  async function readNumbering(zip, parser) {
+    const abs = new Map(), nums = new Map();
+    const x = await zip.text('word/numbering.xml');
+    if (x) {
+      const d = parser.parseFromString(x, 'application/xml');
+      for (const a of Array.from(d.getElementsByTagName('w:abstractNum'))) {
+        const lv = new Map();
+        for (const l of kids(a).filter(k => k.nodeName === 'w:lvl')) {
+          lv.set(+(attr(l, 'w:ilvl') || 0), { fmt: attr(child(l, 'w:numFmt'), 'w:val') || 'bullet', text: attr(child(l, 'w:lvlText'), 'w:val') || '' });
+        }
+        abs.set(attr(a, 'w:abstractNumId'), lv);
+      }
+      for (const n of Array.from(d.getElementsByTagName('w:num'))) nums.set(attr(n, 'w:numId'), attr(child(n, 'w:abstractNumId'), 'w:val'));
+    }
+    return (numId, ilvl) => {
+      const a = abs.get(nums.get(numId) || numId);
+      return a ? (a.get(ilvl) || a.get(0) || null) : null;
+    };
+  }
+
+  async function parseDrawing(node, ctx) {
+    const ext = node.getElementsByTagName('wp:extent')[0];
+    const cx = +(attr(ext, 'cx') || 0), cy = +(attr(ext, 'cy') || 0);
+    if (cx >= W_REL_FULLPAGE_CX && cy >= W_REL_FULLPAGE_CY) { ctx.stats.backgroundsSkipped++; return null; }
+    const blip = node.getElementsByTagName('a:blip')[0] || node.getElementsByTagName('v:imagedata')[0];
+    const id = attr(blip, 'r:embed') || attr(blip, 'r:id');
+    const target = id && ctx.rels.get(id);
+    if (!target) return null;
+    const bytes = await ctx.zip.bytes(target);
+    if (!bytes) return null;
+    const ext2 = (target.split('.').pop() || '').toLowerCase();
+    const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' }[ext2];
+    if (!mime) return null;
+    ctx.stats.images++;
+    return `data:${mime};base64,${b64(bytes)}`;
+  }
+
+  async function parseRun(r, runs, ctx) {
+    const f = { b: false, i: false, u: false, s: false };
+    for (const rp of kids(r).filter(k => k.nodeName === 'w:rPr')) {     // o Samsung repete <w:rPr> várias vezes no mesmo trecho
+      for (const k of kids(rp)) {
+        const v = attr(k, 'w:val');
+        const on = v == null || !/^(false|0|none)$/i.test(v);
+        if (k.nodeName === 'w:b') f.b = on;
+        else if (k.nodeName === 'w:i') f.i = on;
+        else if (k.nodeName === 'w:u') f.u = on;
+        else if (k.nodeName === 'w:strike' || k.nodeName === 'w:dstrike') f.s = on;
+      }
+    }
+    for (const k of kids(r)) {
+      const n = k.nodeName;
+      if (n === 'w:t') runs.push({ ...f, text: k.textContent });
+      else if (n === 'w:tab') runs.push({ ...f, text: ' ' });
+      else if (n === 'w:br' || n === 'w:cr') runs.push({ br: true });
+      else if (n === 'w:drawing' || n === 'w:pict' || n === 'mc:AlternateContent') {
+        // caixa de texto (o Samsung usa em notas com escrita à mão): o texto fica em w:txbxContent
+        const tx = k.getElementsByTagName('w:txbxContent');
+        if (tx.length) { runs.push({ txbx: tx[0] }); continue; }
+        const img = await parseDrawing(k, ctx); if (img) runs.push({ img });
+      }
+    }
+  }
+
+  async function collectRuns(node, runs, ctx) {
+    for (const c of kids(node)) {
+      const n = c.nodeName;
+      if (n === 'w:r') await parseRun(c, runs, ctx);
+      else if (['w:hyperlink', 'w:ins', 'w:smartTag', 'w:sdt', 'w:sdtContent', 'w:fldSimple'].includes(n)) await collectRuns(c, runs, ctx);
+    }
+  }
+
+  function runsToHtml(runs, opt = {}) {
+    const merged = [];
+    for (const r of runs) {
+      const last = merged[merged.length - 1];
+      if (r.text != null && last && last.text != null && last.b === r.b && last.i === r.i && last.u === r.u && last.s === r.s) last.text += r.text;
+      else merged.push({ ...r });
+    }
+    let html = '';
+    for (const r of merged) {
+      if (r.br) { html += '<br>'; continue; }
+      if (r.img) { html += `<img src="${r.img}">`; continue; }
+      let t = esc(r.text).replace(/ {2}/g, ' &nbsp;');
+      if (!t) continue;
+      if (r.s && !opt.dropStrike) t = `<s>${t}</s>`;
+      if (r.u) t = `<u>${t}</u>`;
+      if (r.i) t = `<i>${t}</i>`;
+      if (r.b && !opt.dropBold) t = `<b>${t}</b>`;
+      html += t;
+    }
+    return html;
+  }
+
+  async function parseParagraph(p, ctx) {
+    const pPr = child(p, 'w:pPr');
+    const numPr = pPr && child(pPr, 'w:numPr');
+    let list = null, level = 0;
+    if (numPr) {
+      level = +(attr(child(numPr, 'w:ilvl'), 'w:val') || 0);
+      const info = ctx.num(attr(child(numPr, 'w:numId'), 'w:val'), level);
+      if (info && /[☑☐☒✓✔□]/.test(info.text)) list = 'check';
+      else if (info && info.fmt && !['bullet', 'none'].includes(info.fmt)) list = 'ol';
+      else list = 'ul';
+    }
+    const all = [];
+    await collectRuns(p, all, ctx);
+    const extra = [];
+    for (const r of all.filter(r => r.txbx)) { ctx.stats.textBoxes++; await walkBody(r.txbx, extra, ctx, 0); }
+    const runs = all.filter(r => !r.txbx);
+    const textRuns = runs.filter(r => r.text != null && r.text.trim());
+    const text = runs.filter(r => r.text != null).map(r => r.text).join('');
+    const hasImg = runs.some(r => r.img);
+    const allBold = textRuns.length > 0 && textRuns.every(r => r.b);
+    const allStrike = textRuns.length > 0 && textRuns.every(r => r.s);
+    if (list) {
+      ctx.stats.listItems++;
+      const checked = list === 'check' && allStrike;
+      if (list === 'check' && text.trim()) { ctx.stats.checkItems++; if (checked) ctx.stats.checkedItems++; }
+      if (!text.trim() && !hasImg) return extra;              // item de lista vazio
+      return [{ kind: 'li', list, level, checked, text, hasImg, html: runsToHtml(runs, { dropStrike: checked }) }, ...extra];
+    }
+    const heading = allBold && !hasImg && text.trim().length <= 60 && !/[:：]\s*$/.test(text.trim());
+    return [{ kind: 'p', text, hasImg, heading, html: runsToHtml(runs, { dropBold: heading }) }, ...extra];
+  }
+
+  async function walkBody(node, blocks, ctx, depth) {
+    for (const c of kids(node)) {
+      const n = c.nodeName;
+      if (n === 'w:p') blocks.push(...await parseParagraph(c, ctx));
+      else if (n === 'w:tbl') {
+        for (const tr of Array.from(c.getElementsByTagName('w:tr'))) {
+          const cells = Array.from(tr.getElementsByTagName('w:tc')).map(tc => Array.from(tc.getElementsByTagName('w:t')).map(t => t.textContent).join('').trim());
+          const t = cells.join(' | ');
+          blocks.push({ kind: 'p', text: t, html: esc(t), hasImg: false });
+        }
+      } else if (n === 'w:altChunk') {
+        const target = ctx.rels.get(attr(c, 'r:id'));
+        if (target && depth < 5) {
+          const b = await ctx.zip.bytes(target);
+          if (b) { ctx.stats.chunks++; blocks.push(...await parseDocxBlocks(b, ctx.parser, ctx.stats, depth + 1)); }
+        }
+      } else if (n === 'w:sdt') {
+        const sc = child(c, 'w:sdtContent');
+        if (sc) await walkBody(sc, blocks, ctx, depth);
+      }
+    }
+  }
+
+  async function parseDocxBlocks(buf, parser, stats, depth = 0) {
+    const zip = readZip(buf);
+    const xml = await zip.text('word/document.xml');
+    if (!xml) throw new Error('arquivo sem conteúdo de texto (word/document.xml)');
+    const doc = parser.parseFromString(xml, 'application/xml');
+    const body = doc.getElementsByTagName('w:body')[0];
+    if (!body) return [];
+    const ctx = { zip, parser, stats, rels: await readRels(zip, parser), num: await readNumbering(zip, parser) };
+    const blocks = [];
+    await walkBody(body, blocks, ctx, depth);
+    return blocks;
+  }
+
+  function assemble(blocks) {
+    const bs = [];
+    for (const b of blocks) {
+      const empty = b.kind === 'p' && !b.text.trim() && !b.hasImg;
+      if (empty && (bs.length === 0 || bs[bs.length - 1].empty)) continue;
+      bs.push({ ...b, empty });
+    }
+    while (bs.length && bs[bs.length - 1].empty) bs.pop();
+    let html = '';
+    for (let k = 0; k < bs.length;) {
+      const b = bs[k];
+      if (b.kind === 'li') {
+        const type = b.list;
+        let items = '';
+        while (k < bs.length && bs[k].kind === 'li' && bs[k].list === type) {
+          const it = bs[k];
+          items += type === 'check' ? `<li data-checked="${it.checked}">${it.html || '<br>'}</li>` : `<li>${it.html || '<br>'}</li>`;
+          k++;
+        }
+        html += type === 'ol' ? `<ol>${items}</ol>` : `<ul${type === 'check' ? ' class="checklist"' : ''}>${items}</ul>`;
+      } else {
+        html += b.empty ? '<p><br></p>' : b.heading ? `<h3>${b.html}</h3>` : `<p>${b.html}</p>`;
+        k++;
+      }
+    }
+    return html;
+  }
+
+  function titleFromFilename(name, knownTags = []) {
+    let t = String(name).replace(/\.docx$/i, '').replace(/_\d{6}_\d{6}$/, '').replace(/\s{2,}/g, ' ').trim();
+    for (const tag of knownTags) {
+      const re = new RegExp('^' + tag + '\\b\\s*', 'i');
+      if (re.test(t)) { t = `[${tag}] ` + t.replace(re, ''); break; }
+    }
+    let date = null;
+    const m = t.match(/\b(\d{2})(\d{2})(20\d{2})\b/);
+    if (m) {
+      const d = +m[1], mo = +m[2], y = +m[3];
+      if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) date = new Date(y, mo - 1, d, 12).getTime();
+    }
+    return { title: t || 'Sem título', date };
+  }
+
+  async function parseNoteFile(name, buf, { parser, knownTags = [] }) {
+    const stats = { chunks: 0, images: 0, backgroundsSkipped: 0, listItems: 0, checkItems: 0, checkedItems: 0, textBoxes: 0 };
+    const blocks = await parseDocxBlocks(buf, parser, stats);
+    const html = assemble(blocks);
+    const { title, date } = titleFromFilename(name, knownTags);
+    return { title, html, date, stats };
+  }
+
+  return { readZip, parseNoteFile, titleFromFilename };
+})();
+if (typeof module !== 'undefined') module.exports = Importer;
+
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
+   ===================================================================== */
+const APP_VERSION = '1.1';
+// Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
+const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
+const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
+const SYNC_FILE = 'notas-sync.json';
+const TRASH_DAYS = 30;
+const FOLDER_COLORS = [null, '#e7802f', '#e5484d', '#d6409f', '#8e4ec6', '#3e63dd', '#0091ff', '#12a594', '#30a46c', '#d4a72c'];
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+/* ---------------- utilidades ---------------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const now = () => Date.now();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+const reduced = () => document.documentElement.classList.contains('no-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile = () => matchMedia('(max-width:860px)').matches;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) { if (k == null || k === false) continue; e.append(k.nodeType ? k : document.createTextNode(k)); }
+  return e;
+}
+function debounce(fn, ms) {
+  let t = null, args = null;
+  const run = () => { t = null; const a = args; args = null; if (a) return fn(...a); };
+  const d = (...a) => { args = a; clearTimeout(t); t = setTimeout(run, ms); };
+  d.flush = () => { if (t) { clearTimeout(t); return run(); } };
+  return d;
+}
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'ontem';
+  return `${d.getDate()} ${MESES[d.getMonth()]}${d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : ''}`;
+}
+const fmtFull = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function htmlToText(html) {
+  const t = document.createElement('template');
+  t.innerHTML = String(html || '').replace(/<img[^>]*>/gi, ' ').replace(/<(\/p|\/h\d|\/li|br|\/div)[^>]*>/gi, '$&\n');
+  return t.content.textContent.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+function download(name, content, type) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------------- ícones ---------------- */
+const ICONS = {
+  logo: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h4',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4.2-4.2',
+  folder: 'M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z',
+  folderPlus: 'M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5zM12 10v6M9 13h6',
+  notes: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6',
+  trash: 'M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  chev: 'M9 6l6 6-6 6',
+  back: 'M15 5l-7 7 7 7',
+  more: 'M6 12h.01M12 12h.01M18 12h.01',
+  settings: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
+  pin: 'M12 16v5M8 3.5h8l-1.2 6 3.2 3V15H6v-2.5l3.2-3z',
+  move: 'M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5zM9 13h6M12.5 10.5L15 13l-2.5 2.5',
+  restore: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',
+  cloud: 'M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5z',
+  cloudOff: 'M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5zM3 3l18 18',
+  cloudOk: 'M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5zM9.5 13.5l2 2 3.5-4',
+  sync: 'M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5',
+  warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  x: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  ul: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  ol: 'M10 6h10M10 12h10M10 18h10M4 4.5h1.2v4M3.8 8.5h2.6M3.8 14.3c.3-.8 2.4-1 2.4.4 0 1-2.4 2-2.4 3.3h2.5',
+  checklist: 'M3.5 4.5h5v5h-5zM4 16.5l2 2 3.5-4M12 7h8.5M12 17h8.5',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
+  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+  download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  sort: 'M4 6h13M4 12h9M4 18h5M18 10v10M15 17l3 3 3-3',
+  palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4C21 6.8 17 3 12 3zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  word: 'M7 3h8l4 4v14H7zM15 3v4h4M9.5 11l1.3 6 1.2-4 1.2 4 1.3-6',
+};
+function icon(name, cls = 'icon') {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[name] || '');
+  s.append(p);
+  return s;
+}
+function folderIcon(color) { const s = icon('folder', 'fdot'); if (color) { s.style.setProperty('--fc', color); s.style.fill = color + '33'; } return s; }
+
+/* ---------------- preferências do aparelho (não sincronizam) ---------------- */
+const Prefs = {
+  get(k, d) { try { const v = localStorage.getItem('notas.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { if (v == null) localStorage.removeItem('notas.' + k); else localStorage.setItem('notas.' + k, JSON.stringify(v)); } catch { } }
+};
+const defaultFs = () => (matchMedia('(pointer:coarse)').matches ? 17 : 16);
+function applyFs() { document.documentElement.style.setProperty('--note-fs', Prefs.get('fs', defaultFs()) + 'px'); }
+function applyTheme() { document.documentElement.dataset.theme = Prefs.get('theme', 'auto'); }
+function applyMotion() { document.documentElement.classList.toggle('no-motion', Prefs.get('motion', 'on') === 'off'); }
+
+/* ---------------- banco local (IndexedDB, uma chave por registro) ---------------- */
+const DB = {
+  db: null, mem: { folders: new Map(), notes: new Map(), meta: new Map() },
+  async open() {
+    try {
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open('notas-app', 1);
+        r.onupgradeneeded = () => { for (const s of ['folders', 'notes', 'meta']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    } catch (e) { console.warn('IndexedDB indisponível, usando memória', e); this.db = null; }
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode); const os = t.objectStore(store);
+      let out; const r = fn(os);
+      if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  async all(store) { if (!this.db) return [...this.mem[store].values()]; return this.tx(store, 'readonly', os => os.getAll()); },
+  async get(store, key) { if (!this.db) return this.mem[store].get(key); return this.tx(store, 'readonly', os => os.get(key)); },
+  async put(store, key, val) { if (!this.db) { this.mem[store].set(key, val); return; } return this.tx(store, 'readwrite', os => os.put(val, key)); },
+  async del(store, key) { if (!this.db) { this.mem[store].delete(key); return; } return this.tx(store, 'readwrite', os => os.delete(key)); },
+  async putMany(store, recs) {
+    if (!recs.length) return;
+    if (!this.db) { for (const r of recs) this.mem[store].set(r.id, r); return; }
+    return this.tx(store, 'readwrite', os => { for (const r of recs) os.put(r, r.id); });
+  }
+};
+
+/* ---------------- estado ---------------- */
+const S = {
+  folders: new Map(), notes: new Map(),
+  view: Prefs.get('view', 'all'), open: null, sel: new Set(), anchor: null, search: '',
+  sort: Prefs.get('sort', 'updated'), expanded: new Set(Prefs.get('expanded', []))
+};
+const liveFolders = () => [...S.folders.values()].filter(f => !f.deleted && !f.purged);
+const liveNotes = () => [...S.notes.values()].filter(n => !n.deleted && !n.purged);
+const folderChildren = pid => liveFolders().filter(f => (f.parentId || null) === (pid || null))
+  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true }));
+function descendants(fid) { const out = []; const walk = p => { for (const f of folderChildren(p)) { out.push(f.id); walk(f.id); } }; walk(fid); return out; }
+const liveFolder = id => { const f = id && S.folders.get(id); return f && !f.deleted && !f.purged ? f : null; };
+const saveExpanded = () => Prefs.set('expanded', [...S.expanded]);
+function displayTitle(n) { return (n.title || '').trim() || (n.text || '').trim().split('\n')[0].slice(0, 80) || 'Sem título'; }
+function snippetOf(n, q) {
+  let t = (n.text || '').replace(/\s+/g, ' ').trim();
+  if (!(n.title || '').trim()) { const first = (n.text || '').trim().split('\n')[0]; t = t.slice(first.length).trim(); }
+  if (q) { const i = norm(t).indexOf(norm(q)); if (i > 50) t = '…' + t.slice(i - 40); }
+  return t.slice(0, 180);
+}
+const hasContent = n => !!((n.title || '').trim() || (n.text || '').trim() || /<img/i.test(n.html || ''));
+
+/* ---------------- gravação ---------------- */
+const Store = {
+  async load() {
+    await DB.open();
+    for (const f of await DB.all('folders')) S.folders.set(f.id, f);
+    for (const n of await DB.all('notes')) S.notes.set(n.id, n);
+  },
+  touch(r) { r.rev = (r.rev || 0) + 1; r.updatedAt = now(); r.dirty = true; return r; },
+  async put(r) {
+    (r.type === 'folder' ? S.folders : S.notes).set(r.id, r);
+    await DB.put(r.type === 'folder' ? 'folders' : 'notes', r.id, r);
+    Sync.schedule();
+  },
+  async putMany(rs) {
+    for (const r of rs) (r.type === 'folder' ? S.folders : S.notes).set(r.id, r);
+    await DB.putMany('folders', rs.filter(r => r.type === 'folder'));
+    await DB.putMany('notes', rs.filter(r => r.type === 'note'));
+    Sync.schedule();
+  }
+};
+const newNoteRec = (o = {}) => ({ id: uid(), type: 'note', title: '', html: '', text: '', folderId: null, pinned: false, createdAt: now(), updatedAt: now(), rev: 1, dirty: true, deleted: false, deletedAt: null, purged: false, conflict: false, ...o });
+const newFolderRec = (o = {}) => ({ id: uid(), type: 'folder', name: 'Nova pasta', parentId: null, color: null, createdAt: now(), updatedAt: now(), rev: 1, dirty: true, deleted: false, purged: false, ...o });
+
+/* ---------------- ações ---------------- */
+const A = {
+  async newFolder(parentId = null) {
+    const name = await promptText(parentId ? 'Nova subpasta' : 'Nova pasta', '', 'Nome da pasta');
+    if (!name || !name.trim()) return null;
+    const f = newFolderRec({ name: name.trim(), parentId });
+    await Store.put(f);
+    if (parentId) { S.expanded.add(parentId); saveExpanded(); }
+    renderSidebar(); flashRow(f.id);
+    return f;
+  },
+  async renameFolder(id) {
+    const f = S.folders.get(id);
+    const name = await promptText('Renomear pasta', f.name, 'Nome da pasta');
+    if (!name || !name.trim() || name.trim() === f.name) return;
+    f.name = name.trim(); Store.touch(f); await Store.put(f); renderAll();
+  },
+  async colorFolder(id, color) { const f = S.folders.get(id); f.color = color; Store.touch(f); await Store.put(f); renderSidebar(); renderList(); },
+  async deleteFolder(id) {
+    const f = S.folders.get(id);
+    const ids = [id, ...descendants(id)];
+    const notes = liveNotes().filter(n => ids.includes(n.folderId));
+    const ok = await confirmDialog('Excluir pasta', `A pasta “${esc(f.name)}”${ids.length > 1 ? ' e as subpastas dela' : ''} será excluída.${notes.length ? ` ${plural(notes.length, 'nota vai', 'notas vão')} para a Lixeira.` : ''}`, 'Excluir', true);
+    if (!ok) return;
+    const recs = [];
+    for (const fid of ids) { const x = S.folders.get(fid); x.deleted = true; Store.touch(x); recs.push(x); }
+    for (const n of notes) { n.deleted = true; n.deletedAt = now(); Store.touch(n); recs.push(n); }
+    await Store.putMany(recs);
+    if (ids.includes(S.view)) setView('all'); else renderAll({ animate: true });
+    if (S.open && notes.some(n => n.id === S.open)) closeNote();
+    toast(`Pasta “${f.name}” excluída`, {
+      action: 'Desfazer', onAction: async () => {
+        for (const r of recs) { r.deleted = false; if (r.type === 'note') r.deletedAt = null; Store.touch(r); }
+        await Store.putMany(recs); renderAll({ animate: true });
+      }
+    });
+  },
+  async moveFolder(id, parentId) {
+    parentId = parentId || null;
+    if (id === parentId || descendants(id).includes(parentId)) { toast('Não dá para mover uma pasta para dentro dela mesma'); return; }
+    const f = S.folders.get(id);
+    if ((f.parentId || null) === parentId) return;
+    const prev = f.parentId || null;
+    f.parentId = parentId; Store.touch(f); await Store.put(f);
+    if (parentId) { S.expanded.add(parentId); saveExpanded(); }
+    renderSidebar(); flashRow(id);
+    toast(`“${f.name}” movida para ${parentId ? S.folders.get(parentId).name : 'o nível principal'}`, {
+      action: 'Desfazer', onAction: async () => { f.parentId = prev; Store.touch(f); await Store.put(f); renderSidebar(); }
+    });
+  },
+  async newNote() {
+    saveDebounced.flush();
+    const folderId = liveFolder(S.view) ? S.view : null;
+    if (S.view === 'trash') { S.view = 'all'; Prefs.set('view', 'all'); }
+    if (S.search) { S.search = ''; $('#search').value = ''; }
+    const n = newNoteRec({ folderId });
+    await Store.put(n);
+    renderSidebar(); renderList({ animate: true });
+    openNote(n.id, { focusTitle: true });
+  },
+  async moveNotes(ids, folderId, { silent = false } = {}) {
+    folderId = folderId || null;
+    const prev = [], recs = [];
+    for (const id of ids) {
+      const n = S.notes.get(id); if (!n || n.purged) continue;
+      if ((n.folderId || null) === folderId && !n.deleted) continue;
+      prev.push([n, n.folderId, n.deleted, n.deletedAt]);
+      n.folderId = folderId; n.deleted = false; n.deletedAt = null; Store.touch(n); recs.push(n);
+    }
+    clearSelection();
+    if (!recs.length) return;
+    await Store.putMany(recs);
+    renderAll({ animate: true });
+    if (S.open && recs.some(r => r.id === S.open)) renderEditorHeader();
+    if (!silent) toast(`${plural(recs.length, 'nota movida', 'notas movidas')} para ${folderId ? S.folders.get(folderId).name : '“Sem pasta”'}`, {
+      action: 'Desfazer', onAction: async () => {
+        for (const [n, f, d, da] of prev) { n.folderId = f; n.deleted = d; n.deletedAt = da; Store.touch(n); }
+        await Store.putMany(prev.map(p => p[0])); renderAll({ animate: true });
+      }
+    });
+  },
+  async trashNotes(ids) {
+    saveDebounced.flush();
+    const recs = [];
+    for (const id of ids) { const n = S.notes.get(id); if (!n || n.deleted) continue; n.deleted = true; n.deletedAt = now(); Store.touch(n); recs.push(n); }
+    clearSelection();
+    if (!recs.length) return;
+    await Store.putMany(recs);
+    if (S.open && ids.includes(S.open)) closeNote({ keepList: true });
+    renderAll({ animate: true });
+    toast(`${plural(recs.length, 'nota movida', 'notas movidas')} para a Lixeira`, {
+      action: 'Desfazer', onAction: async () => {
+        for (const n of recs) { n.deleted = false; n.deletedAt = null; Store.touch(n); }
+        await Store.putMany(recs); renderAll({ animate: true });
+      }
+    });
+  },
+  async restoreNotes(ids) {
+    const recs = [];
+    for (const id of ids) { const n = S.notes.get(id); if (!n || !n.deleted || n.purged) continue; n.deleted = false; n.deletedAt = null; if (n.folderId && !liveFolder(n.folderId)) n.folderId = null; Store.touch(n); recs.push(n); }
+    clearSelection();
+    if (!recs.length) return;
+    await Store.putMany(recs);
+    renderAll({ animate: true });
+    if (S.open && ids.includes(S.open)) renderEditor();
+    toast(`${plural(recs.length, 'nota restaurada', 'notas restauradas')}`);
+  },
+  async purgeNotes(ids, ask = true) {
+    if (ask && !await confirmDialog('Excluir definitivamente', `${plural(ids.length, 'nota será apagada', 'notas serão apagadas')} para sempre, em todos os aparelhos. Isso não pode ser desfeito.`, 'Excluir', true)) return;
+    const recs = [];
+    for (const id of ids) { const n = S.notes.get(id); if (!n || n.purged) continue; Object.assign(n, { purged: true, deleted: true, title: '', html: '', text: '' }); Store.touch(n); recs.push(n); }
+    clearSelection();
+    await Store.putMany(recs);
+    if (S.open && ids.includes(S.open)) closeNote({ keepList: true });
+    renderAll({ animate: true });
+  },
+  async emptyTrash() {
+    const ids = [...S.notes.values()].filter(n => n.deleted && !n.purged).map(n => n.id);
+    if (ids.length) await this.purgeNotes(ids);
+  },
+  async pinNotes(ids, val) {
+    const recs = [];
+    for (const id of ids) { const n = S.notes.get(id); if (!n || !!n.pinned === val) continue; n.pinned = val; Store.touch(n); recs.push(n); }
+    clearSelection();
+    if (!recs.length) return;
+    await Store.putMany(recs); renderList({ animate: true });
+    if (S.open && ids.includes(S.open)) renderEditorHeader();
+  }
+};
+async function purgeOldTrash() {
+  const limit = now() - TRASH_DAYS * 86400000;
+  const old = [...S.notes.values()].filter(n => n.deleted && !n.purged && (n.deletedAt || 0) < limit);
+  if (old.length) await A.purgeNotes(old.map(n => n.id), false);
+}
+
+/* ---------------- navegação ---------------- */
+function setView(v, { keepDrawer = false } = {}) {
+  if (v !== 'all' && v !== 'trash' && !liveFolder(v)) v = 'all';
+  const changed = v !== S.view || S.search;
+  S.view = v; Prefs.set('view', v);
+  if (S.search) { S.search = ''; $('#search').value = ''; }
+  clearSelection();
+  renderSidebar(); renderList({ fade: changed });
+  if (!keepDrawer) closeDrawer();
+}
+function toggleExpand(fid, force) {
+  const node = $(`.tree-node[data-node="${fid}"]`);
+  const open = force ?? !S.expanded.has(fid);
+  if (open) S.expanded.add(fid); else S.expanded.delete(fid);
+  saveExpanded();
+  node?.classList.toggle('open', open);
+}
+function openDrawer() { document.body.classList.add('drawer-open'); }
+function closeDrawer() { document.body.classList.remove('drawer-open'); }
+
+/* ---------------- renderização: barra lateral ---------------- */
+function renderAll(opt) { renderSidebar(); renderList(opt); }
+function renderSidebar() {
+  const counts = new Map(); let all = 0, trash = 0;
+  for (const n of S.notes.values()) {
+    if (n.purged) continue;
+    if (n.deleted) { trash++; continue; }
+    all++;
+    let f = liveFolder(n.folderId); const seen = new Set();
+    while (f && !seen.has(f.id)) { seen.add(f.id); counts.set(f.id, (counts.get(f.id) || 0) + 1); f = liveFolder(f.parentId); }
+  }
+  const navRow = (view, label, ic, count, drop) => h('div', { class: 'row' + (S.view === view && !S.search ? ' active' : ''), 'data-view': view, 'data-drop-folder': drop || null },
+    ic, h('span', { class: 'name' }, label), h('span', { class: 'count' }, count ? String(count) : ''));
+  $('#nav').replaceChildren(navRow('all', 'Todas as notas', icon('notes', 'fdot'), all), navRow('trash', 'Lixeira', icon('trash', 'fdot'), trash, '__trash'));
+  const node = (f, depth) => {
+    const ch = folderChildren(f.id);
+    const row = h('div', { class: 'row folder-row' + (S.view === f.id && !S.search ? ' active' : ''), 'data-fid': f.id, 'data-drop-folder': f.id, style: `--depth:${depth}` },
+      h('button', { class: 'chev' + (ch.length ? '' : ' empty'), 'data-act': 'toggle', 'aria-label': 'Expandir' }, icon('chev', 'icon sm')),
+      folderIcon(f.color), h('span', { class: 'name' }, f.name), h('span', { class: 'count' }, counts.get(f.id) ? String(counts.get(f.id)) : ''),
+      h('button', { class: 'more', 'data-act': 'fmenu', 'aria-label': 'Opções da pasta' }, icon('more', 'icon sm')));
+    return h('div', { class: 'tree-node' + (S.expanded.has(f.id) ? ' open' : ''), 'data-node': f.id }, row,
+      h('div', { class: 'children' }, h('div', {}, ch.map(c => node(c, depth + 1)))));
+  };
+  const roots = folderChildren(null);
+  $('#tree').replaceChildren(...(roots.length ? roots.map(f => node(f, 0)) : [h('button', { class: 'new-folder-cta', onclick: () => A.newFolder(null) }, icon('folderPlus'), 'Criar primeira pasta')]));
+}
+function flashRow(fid) {
+  requestAnimationFrame(() => {
+    const el = fid === '__trash' ? $('.row[data-view="trash"]') : $(`.folder-row[data-fid="${fid}"]`);
+    if (!el) return;
+    el.classList.remove('drop-pulse'); void el.offsetWidth; el.classList.add('drop-pulse');
+    setTimeout(() => el.classList.remove('drop-pulse'), 650);
+  });
+}
+
+/* ---------------- renderização: lista ---------------- */
+function visibleNotes() {
+  const q = norm(S.search.trim());
+  let arr;
+  if (q) arr = liveNotes().filter(n => norm(n.title + '\n' + n.text).includes(q));
+  else if (S.view === 'trash') return [...S.notes.values()].filter(n => n.deleted && !n.purged).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  else if (S.view === 'all') arr = liveNotes();
+  else arr = liveNotes().filter(n => n.folderId === S.view);
+  const by = S.sort;
+  return arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (
+    by === 'title' ? displayTitle(a).localeCompare(displayTitle(b), 'pt-BR', { sensitivity: 'base', numeric: true })
+      : by === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt));
+}
+function highlight(text, q) {
+  const nq = norm(q); if (!nq) return esc(text);
+  let ns = ''; const map = [];
+  for (let i = 0; i < text.length; i++) { const c = norm(text[i]); for (let k = 0; k < c.length; k++) { ns += c[k]; map.push(i); } }
+  let out = '', last = 0, from = 0, idx;
+  while ((idx = ns.indexOf(nq, from)) !== -1) {
+    const s = map[idx], e = map[idx + nq.length - 1] + 1;
+    out += esc(text.slice(last, s)) + '<mark>' + esc(text.slice(s, e)) + '</mark>'; last = e; from = idx + nq.length;
+  }
+  return out + esc(text.slice(last));
+}
+function noteItem(n) {
+  const q = S.search.trim();
+  const t = displayTitle(n), sn = snippetOf(n, q);
+  const meta = h('div', { class: 'ni-meta' }, h('span', {}, S.view === 'trash' && !q ? 'Excluída ' + fmtDate(n.deletedAt) : fmtDate(n.updatedAt)));
+  const f = liveFolder(n.folderId);
+  if ((S.view === 'all' || q) && f) meta.append(h('span', { class: 'tag' }, f.name));
+  if (n.conflict) meta.append(h('span', { class: 'warn' }, 'Conflito'));
+  return h('div', { class: 'note-item' + (S.open === n.id ? ' active' : '') + (S.sel.has(n.id) ? ' selected' : ''), 'data-id': n.id },
+    h('div', { class: 'sel-dot' }),
+    h('div', { class: 'ni-main' },
+      h('div', { class: 'ni-title' }, n.pinned && S.view !== 'trash' ? icon('pin') : null, h('span', { html: highlight(t, q) })),
+      sn ? h('div', { class: 'ni-snippet', html: highlight(sn, q) }) : null, meta));
+}
+function emptyState() {
+  const es = (ic, title, sub, actions, neutral) => h('div', { class: 'empty-state' },
+    h('div', { class: 'es-badge' + (neutral ? ' neutral' : '') }, icon(ic)),
+    h('div', { class: 'es-title' }, title), sub ? h('div', { class: 'es-sub' }, sub) : null,
+    actions ? h('div', { class: 'es-actions' }, actions) : null);
+  if (S.search) return es('search', 'Nada encontrado', `Nenhuma nota contém “${S.search.trim()}”.`, null, true);
+  if (S.view === 'trash') return es('trash', 'Lixeira vazia', 'Notas excluídas ficam aqui por 30 dias.', null, true);
+  const first = !S.notes.size;
+  return es('notes', first ? 'Comece suas notas' : 'Nenhuma nota aqui',
+    first ? 'Crie a primeira nota ou traga as suas do Samsung Notes.' : (liveFolder(S.view) ? 'Crie uma nota nesta pasta ou arraste notas para cá.' : 'Crie uma nota para começar.'),
+    [h('button', { class: 'btn primary', onclick: () => A.newNote() }, icon('plus'), 'Nova nota'),
+     first ? h('button', { class: 'btn', onclick: () => $('#file-docx').click() }, icon('word'), 'Importar do Word') : null]);
+}
+function renderList({ animate = false, fade = false } = {}) {
+  const scroller = $('#list');
+  const items = visibleNotes();
+  $('#lh-title').textContent = S.search ? 'Busca' : S.view === 'all' ? 'Todas as notas' : S.view === 'trash' ? 'Lixeira' : (liveFolder(S.view)?.name || 'Pasta');
+  $('#lh-sub').textContent = plural(items.length, 'nota', 'notas');
+  const chips = $('#chips'); chips.replaceChildren();
+  if (!S.search && liveFolder(S.view)) for (const f of folderChildren(S.view)) chips.append(h('button', { class: 'chip', 'data-chip': f.id, 'data-drop-folder': f.id }, folderIcon(f.color), f.name));
+  $('#trash-note').classList.toggle('hidden', S.view !== 'trash' || !!S.search || !items.length);
+  const motion = !reduced();
+  const first = new Map();
+  if (animate && motion) for (const el of scroller.querySelectorAll('.note-item')) first.set(el.dataset.id, el.getBoundingClientRect());
+  if (animate && motion) { const ids = new Set(items.map(n => n.id)); for (const el of scroller.querySelectorAll('.note-item')) if (!ids.has(el.dataset.id)) flyOut(el); }
+  const frag = document.createDocumentFragment();
+  for (const n of items) frag.append(noteItem(n));
+  if (!items.length) frag.append(emptyState());
+  scroller.replaceChildren(frag);
+  if (!motion) return;
+  if (fade) { scroller.scrollTop = 0; scroller.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); return; }
+  if (animate) for (const el of scroller.querySelectorAll('.note-item')) {
+    const r0 = first.get(el.dataset.id);
+    if (r0) { const dy = r0.top - el.getBoundingClientRect().top; if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: EASE }); }
+    else el.animate([{ opacity: 0, transform: 'scale(.95)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE });
+  }
+}
+function flyOut(el) {
+  const r = el.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) return;
+  let layer = $('.fly-layer'); if (!layer) { layer = h('div', { class: 'fly-layer' }); document.body.append(layer); }
+  const c = el.cloneNode(true);
+  Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0 });
+  layer.append(c);
+  c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-24px) scale(.94)' }], { duration: 260, easing: EASE, fill: 'forwards' }).onfinish = () => c.remove();
+}
+function updateListItem(n) {
+  const el = $(`#list .note-item[data-id="${CSS.escape(n.id)}"]`);
+  if (el) el.replaceWith(noteItem(n));
+}
+
+/* ---------------- seleção ---------------- */
+function toggleSel(id) { if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); S.anchor = id; syncSelUI(); }
+function selectRange(a, b) {
+  const ids = visibleNotes().map(n => n.id); const i = ids.indexOf(a), j = ids.indexOf(b);
+  if (i < 0 || j < 0) return toggleSel(b);
+  for (const id of ids.slice(Math.min(i, j), Math.max(i, j) + 1)) S.sel.add(id);
+  syncSelUI();
+}
+function clearSelection() { if (!S.sel.size) return; S.sel.clear(); syncSelUI(); }
+function syncSelUI() {
+  document.body.classList.toggle('selecting', S.sel.size > 0);
+  for (const el of $$('#list .note-item')) el.classList.toggle('selected', S.sel.has(el.dataset.id));
+  $('#sel-count').textContent = plural(S.sel.size, 'selecionada', 'selecionadas');
+  const ids = () => [...S.sel];
+  const act = (label, ic, fn, danger) => h('button', { class: 'act' + (danger ? ' danger' : ''), onclick: fn }, icon(ic), label);
+  const acts = $('#sel-actions');
+  if (S.view === 'trash' && !S.search) acts.replaceChildren(act('Restaurar', 'restore', () => A.restoreNotes(ids())), act('Apagar', 'trash', () => A.purgeNotes(ids()), true));
+  else {
+    const allPinned = ids().every(id => S.notes.get(id)?.pinned);
+    acts.replaceChildren(act('Mover', 'move', () => moveDialog(ids())), act(allPinned ? 'Desafixar' : 'Fixar', 'pin', () => A.pinNotes(ids(), !allPinned)), act('Excluir', 'trash', () => A.trashNotes(ids()), true));
+  }
+}
+
+/* ---------------- editor ---------------- */
+const Ed = { id: null, title: null, body: null };
+const saveDebounced = debounce(saveNow, 450);
+async function saveNow() {
+  const n = S.notes.get(Ed.id);
+  if (!n || !Ed.body || n.deleted) return;
+  const title = Ed.title.value;
+  let html = Ed.body.innerHTML.trim();
+  if (/^(<p>)?(<br>)?(<\/p>)?$/i.test(html)) html = '';
+  if (title === n.title && html === n.html) return;
+  n.title = title; n.html = html; n.text = htmlToText(html);
+  Store.touch(n);
+  await Store.put(n);
+  updateListItem(n);
+  const m = $('#ed-meta'); if (m) m.textContent = metaText(n);
+}
+const metaText = n => `Editada ${fmtFull(n.updatedAt)}  ·  Criada ${fmtFull(n.createdAt)}`;
+
+function openNote(id, opt = {}) {
+  if (S.open && S.open !== id) { saveDebounced.flush(); discardIfEmpty(S.open); }
+  S.open = id;
+  clearSelection();
+  for (const el of $$('#list .note-item')) el.classList.toggle('active', el.dataset.id === id);
+  renderEditor({ anim: !isMobile() });
+  if (isMobile() && !document.body.classList.contains('note-open')) {
+    document.body.classList.add('note-open');
+    history.pushState({ note: id }, '');
+  }
+  if (opt.focusTitle) setTimeout(() => Ed.title?.focus(), isMobile() ? 330 : 40);
+}
+function closeNote({ fromPop = false, keepList = false } = {}) {
+  saveDebounced.flush();
+  const id = S.open;
+  const finish = () => { S.open = null; renderEditor(); discardIfEmpty(id); if (!keepList) renderList({ animate: true }); };
+  if (isMobile() && document.body.classList.contains('note-open')) {
+    document.activeElement?.blur?.();
+    document.body.classList.add('note-closing'); document.body.classList.remove('note-open');
+    setTimeout(() => { document.body.classList.remove('note-closing'); finish(); }, reduced() ? 0 : 300);
+    if (!fromPop && history.state?.note) history.back();
+  } else finish();
+}
+async function discardIfEmpty(id) {
+  const n = id && S.notes.get(id);
+  if (!n || n.deleted || n.purged || hasContent(n)) return;
+  n.purged = true; n.deleted = true; Store.touch(n); await Store.put(n);
+  const el = $(`#list .note-item[data-id="${CSS.escape(id)}"]`); if (el) { if (!reduced()) flyOut(el); el.remove(); }
+  renderSidebar();
+  if (!$('#list .note-item')) renderList();
+}
+
+function renderEditor({ anim = false } = {}) {
+  const pane = $('#editor');
+  const n = S.notes.get(S.open);
+  Ed.id = null; Ed.title = null; Ed.body = null;
+  if (!n || n.purged) {
+    pane.replaceChildren(h('div', { class: 'ed-empty' }, h('div', {},
+      h('div', { class: 'es-badge neutral' }, icon('notes')),
+      h('div', { class: 'es-title' }, 'Nenhuma nota aberta'),
+      h('div', { class: 'es-sub', style: 'margin:4px auto 0' }, 'Escolha uma nota na lista ou crie uma nova.'),
+      isMobile() ? null : h('div', { class: 'kbd' }, 'Alt + N  cria uma nota'))));
+    return;
+  }
+  const ro = !!n.deleted;
+  const top = h('div', { class: 'ed-top', id: 'ed-top' });
+  const inner = h('div', { class: 'ed-inner' + (anim && !reduced() ? ' ed-anim' : '') });
+  if (ro) inner.append(h('div', { class: 'banner' }, icon('trash', 'icon sm'), h('span', {}, 'Esta nota está na Lixeira.'), h('span', { class: 'spacer' }),
+    h('button', { class: 'btn primary', style: 'height:34px', onclick: () => A.restoreNotes([n.id]) }, 'Restaurar')));
+  if (n.conflict && !ro) inner.append(h('div', { class: 'banner' }, icon('warn', 'icon sm'),
+    h('span', {}, 'Cópia criada por conflito: esta nota foi editada em dois aparelhos ao mesmo tempo. Compare com a original e apague a que não quiser.'),
+    h('button', { class: 'btn', style: 'height:34px', onclick: async () => { n.conflict = false; Store.touch(n); await Store.put(n); renderEditor(); updateListItem(n); } }, 'Resolvido')));
+  const title = h('input', { class: 'ed-title', id: 'ed-title', placeholder: 'Título', value: n.title || '', enterkeyhint: 'next', autocomplete: 'off' });
+  title.value = n.title || '';
+  if (ro) title.readOnly = true;
+  const body = h('div', { class: 'note-body', id: 'ed-body', contenteditable: ro ? 'false' : 'true', 'data-ph': 'Escreva aqui…', spellcheck: 'true' });
+  body.innerHTML = n.html || '';
+  inner.append(title, h('div', { class: 'ed-meta', id: 'ed-meta' }, metaText(n)));
+  if (!ro) inner.append(buildToolbar());
+  inner.append(body);
+  pane.replaceChildren(h('div', { class: 'ed-wrap' }, top, h('div', { class: 'ed-scroll', id: 'ed-scroll' }, inner)));
+  Ed.id = n.id; Ed.title = title; Ed.body = body;
+  renderEditorHeader();
+  if (ro) return;
+  title.addEventListener('input', () => saveDebounced());
+  title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); body.focus(); placeCaret(body, true); } });
+  bindBody(body);
+}
+function renderEditorHeader() {
+  const n = S.notes.get(S.open); const top = $('#ed-top'); if (!n || !top) return;
+  const f = liveFolder(n.folderId);
+  const items = [h('button', { class: 'btn-i ed-back', title: 'Voltar', onclick: () => closeNote() }, icon('back'))];
+  if (n.deleted) items.push(h('span', { class: 'ed-folder' }, icon('trash', 'fdot'), h('span', {}, 'Lixeira')));
+  else items.push(h('button', { class: 'ed-folder', title: 'Mover para outra pasta', onclick: () => moveDialog([n.id]) }, f ? folderIcon(f.color) : icon('notes', 'fdot'), h('span', {}, f ? f.name : 'Sem pasta')));
+  items.push(h('span', { class: 'spacer' }));
+  if (n.deleted) items.push(h('button', { class: 'btn-i', title: 'Excluir definitivamente', onclick: () => A.purgeNotes([n.id]) }, icon('trash')));
+  else items.push(
+    h('button', { class: 'btn-i' + (n.pinned ? ' on' : ''), title: n.pinned ? 'Desafixar' : 'Fixar no topo', onclick: () => A.pinNotes([n.id], !n.pinned) }, icon('pin')),
+    h('button', { class: 'btn-i', title: 'Mover para a Lixeira', onclick: () => A.trashNotes([n.id]) }, icon('trash')));
+  top.replaceChildren(...items);
+}
+
+const TOOLS = [
+  ['bold', 'B', 'Negrito (Ctrl+B)', 'font-weight:900'], ['italic', 'I', 'Itálico (Ctrl+I)', 'font-style:italic;font-family:Georgia,serif'],
+  ['underline', 'U', 'Sublinhado (Ctrl+U)', 'text-decoration:underline'], ['strikeThrough', 'S', 'Tachado', 'text-decoration:line-through'], '|',
+  ['h2', 'T1', 'Título grande'], ['h3', 'T2', 'Título pequeno'], '|',
+  ['ul', 'ul', 'Lista com marcadores'], ['ol', 'ol', 'Lista numerada'], ['check', 'checklist', 'Lista de tarefas'], '|',
+  ['image', 'image', 'Inserir imagem'], '|', ['undo', 'undo', 'Desfazer (Ctrl+Z)'], ['redo', 'redo', 'Refazer (Ctrl+Y)']
+];
+function buildToolbar() {
+  const bar = h('div', { class: 'toolbar', id: 'toolbar' });
+  for (const t of TOOLS) {
+    if (t === '|') { bar.append(h('span', { class: 'sep' })); continue; }
+    const [cmd, lab, tip, st] = t;
+    const b = h('button', { class: 'btn-i', 'data-cmd': cmd, title: tip, 'aria-label': tip }, ICONS[lab] ? icon(lab) : h('span', { class: 'txt', style: st || '' }, lab));
+    b.addEventListener('pointerdown', e => e.preventDefault());   // mantém a seleção no texto
+    b.addEventListener('click', () => runCmd(cmd));
+    bar.append(b);
+  }
+  return bar;
+}
+function selNode() { const s = getSelection(); return s && s.rangeCount ? s.anchorNode : null; }
+function inBody(node) { return !!(Ed.body && node && Ed.body.contains(node)); }
+function closestIn(node, sel) { let el = node && (node.nodeType === 1 ? node : node.parentElement); el = el?.closest(sel); return el && Ed.body?.contains(el) ? el : null; }
+function blockTag() { const b = closestIn(selNode(), 'p,h2,h3,li,div:not(.note-body)'); return b ? b.tagName : 'P'; }
+function placeCaret(el, atStart = false) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(atStart); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+function runCmd(cmd) {
+  const b = Ed.body; if (!b) return;
+  if (!inBody(selNode())) { b.focus(); placeCaret(b); }
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+  const list = closestIn(selNode(), 'ul,ol');
+  switch (cmd) {
+    case 'bold': case 'italic': case 'underline': case 'strikeThrough': document.execCommand(cmd); break;
+    case 'h2': case 'h3': document.execCommand('formatBlock', false, blockTag() === cmd.toUpperCase() ? '<p>' : `<${cmd}>`); break;
+    case 'ul':
+      if (list && list.classList.contains('checklist')) { list.classList.remove('checklist'); list.querySelectorAll(':scope>li').forEach(l => l.removeAttribute('data-checked')); }
+      else document.execCommand('insertUnorderedList');
+      break;
+    case 'ol': document.execCommand('insertOrderedList'); break;
+    case 'check': toggleChecklist(list); break;
+    case 'image': $('#file-img').click(); return;
+    case 'undo': document.execCommand('undo'); break;
+    case 'redo': document.execCommand('redo'); break;
+  }
+  saveDebounced(); updateToolbar();
+}
+function toggleChecklist(list) {
+  if (list && list.tagName === 'UL' && list.classList.contains('checklist')) { document.execCommand('insertUnorderedList'); return; }
+  if (list && list.tagName === 'UL') { markChecklist(list); return; }
+  document.execCommand('insertUnorderedList');
+  const ul = closestIn(selNode(), 'ul'); if (ul) markChecklist(ul);
+}
+function markChecklist(ul) { ul.classList.add('checklist'); ul.querySelectorAll(':scope>li').forEach(l => { if (!l.hasAttribute('data-checked')) l.setAttribute('data-checked', 'false'); }); }
+function updateToolbar() {
+  const bar = $('#toolbar'); if (!bar || !inBody(selNode())) return;
+  const list = closestIn(selNode(), 'ul,ol'), tag = blockTag();
+  const st = {
+    bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), underline: document.queryCommandState('underline'), strikeThrough: document.queryCommandState('strikeThrough'),
+    h2: tag === 'H2', h3: tag === 'H3', ul: !!list && list.tagName === 'UL' && !list.classList.contains('checklist'), ol: !!list && list.tagName === 'OL',
+    check: !!list && list.classList.contains('checklist')
+  };
+  for (const b of bar.querySelectorAll('[data-cmd]')) b.classList.toggle('on', !!st[b.dataset.cmd]);
+}
+function bindBody(body) {
+  body.addEventListener('input', e => {
+    if (e.inputType === 'insertParagraph') {
+      const li = closestIn(selNode(), 'li');
+      if (li && li.parentElement.classList.contains('checklist')) li.setAttribute('data-checked', 'false');
+    }
+    saveDebounced();
+  });
+  body.addEventListener('pointerdown', e => {          // marcar/desmarcar tarefa tocando na caixinha
+    const li = e.target.closest?.('ul.checklist > li');
+    if (!li || !body.contains(li)) return;
+    const pad = parseFloat(getComputedStyle(li).paddingLeft) || 28;
+    if (e.clientX - li.getBoundingClientRect().left > pad) return;
+    e.preventDefault();
+    li.setAttribute('data-checked', li.getAttribute('data-checked') === 'true' ? 'false' : 'true');
+    li.classList.add('pop'); setTimeout(() => li.classList.remove('pop'), 220);
+    saveDebounced();
+  });
+  body.addEventListener('touchstart', e => {           // evita abrir o teclado ao tocar na caixinha
+    const li = e.target.closest?.('ul.checklist > li'); if (!li) return;
+    const pad = parseFloat(getComputedStyle(li).paddingLeft) || 28;
+    if (e.touches[0].clientX - li.getBoundingClientRect().left <= pad) e.preventDefault();
+  }, { passive: false });
+  body.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && closestIn(selNode(), 'li')) { e.preventDefault(); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); saveDebounced(); }
+  });
+  body.addEventListener('paste', async e => {
+    const cd = e.clipboardData; if (!cd) return;
+    const files = [...cd.files].filter(f => f.type.startsWith('image/'));
+    if (files.length) { e.preventDefault(); for (const f of files) await insertImageFile(f); return; }
+    const html = cd.getData('text/html');
+    if (html) { e.preventDefault(); document.execCommand('insertHTML', false, sanitize(html)); return; }
+  });
+  body.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
+  body.addEventListener('drop', async e => {
+    const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
+    for (const f of files) await insertImageFile(f);
+  });
+}
+document.addEventListener('selectionchange', () => { if (Ed.body) updateToolbar(); });
+
+/* limpeza de HTML colado */
+const ALLOWED = { P: [], BR: [], B: [], STRONG: [], I: [], EM: [], U: [], S: [], STRIKE: [], DEL: [], H2: [], H3: [], UL: ['class'], OL: [], LI: ['data-checked'], IMG: ['src'], A: ['href'], BLOCKQUOTE: [], MARK: [] };
+const RENAME = { DIV: 'P', H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3' };
+const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'NOSCRIPT', 'TEMPLATE', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'FORM']);
+function sanitize(html) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  const walk = node => {
+    for (const c of [...node.childNodes]) {
+      if (c.nodeType === 8) { c.remove(); continue; }
+      if (c.nodeType !== 1) continue;
+      let el = c;
+      if (DROP.has(el.tagName)) { el.remove(); continue; }
+      if (RENAME[el.tagName]) { const n = document.createElement(RENAME[el.tagName]); while (el.firstChild) n.append(el.firstChild); el.replaceWith(n); el = n; }
+      walk(el);
+      const allowed = ALLOWED[el.tagName];
+      if (!allowed) { el.replaceWith(...el.childNodes); continue; }
+      for (const a of [...el.attributes]) if (!allowed.includes(a.name)) el.removeAttribute(a.name);
+      if (el.tagName === 'IMG' && !/^(data:image\/|https:)/i.test(el.getAttribute('src') || '')) el.remove();
+      if (el.tagName === 'A' && !/^https?:/i.test(el.getAttribute('href') || '')) el.removeAttribute('href');
+      if (el.tagName === 'UL' && el.getAttribute('class') !== 'checklist') el.removeAttribute('class');
+    }
+  };
+  walk(t.content);
+  return t.innerHTML;
+}
+async function compressImage(file, max = 1600) {
+  const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  if (file.type === 'image/gif' || file.size < 150000) return src;
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+  const x = c.getContext('2d');
+  if (file.type === 'image/png') { x.drawImage(img, 0, 0, c.width, c.height); const png = c.toDataURL('image/png'); if (png.length < src.length) return png; }
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+async function insertImageFile(file) {
+  if (!Ed.body) return;
+  const url = await compressImage(file);
+  if (!inBody(selNode())) { Ed.body.focus(); placeCaret(Ed.body); }
+  document.execCommand('insertHTML', false, `<img src="${url}"><p><br></p>`);
+  saveDebounced();
+}
+
+/* ---------------- diálogos, menus e avisos ---------------- */
+function modal({ title, body, buttons = [], sheet = false, onDismiss, wide = false }) {
+  const prevFocus = document.activeElement;
+  const closeBtn = h('button', { class: 'btn-i', title: 'Fechar', 'aria-label': 'Fechar' }, icon('x'));
+  const m = h('div', { class: 'modal' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true' },
+    title ? (wide ? h('div', { class: 'mhead' }, h('h2', {}, title), closeBtn) : h('h2', {}, title)) : null, h('div', { class: 'mbody' }, body));
+  const foot = h('div', { class: 'mfoot' });
+  const wrap = h('div', { class: 'overlay' + (sheet ? ' modal-sheet' : '') }, m);
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    wrap.classList.add('closing'); document.removeEventListener('keydown', onKey, true);
+    setTimeout(() => wrap.remove(), reduced() ? 0 : 190);
+    setTimeout(() => { try { if (prevFocus?.isConnected && !document.querySelector('.overlay:not(.closing)')) prevFocus.focus({ preventScroll: true }); } catch { } }, 0);
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); onDismiss?.(); } };
+  closeBtn.addEventListener('click', () => { close(); onDismiss?.(); });
+  for (const b of buttons) foot.append(h('button', { class: 'btn ' + (b.cls || ''), onclick: () => b.onClick(close) }, b.label));
+  if (buttons.length) m.append(foot);
+  wrap.addEventListener('pointerdown', e => { if (e.target === wrap) { close(); onDismiss?.(); } });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(wrap);
+  return { close, el: m };
+}
+function promptText(title, value = '', placeholder = '') {
+  return new Promise(res => {
+    const inp = h('input', { class: 'input', value, placeholder, autocomplete: 'off' }); inp.value = value;
+    const done = (close, v) => { close(); res(v); };
+    const { close } = modal({ title, body: inp, onDismiss: () => res(null), buttons: [{ label: 'Cancelar', onClick: c => done(c, null) }, { label: 'OK', cls: 'primary', onClick: c => done(c, inp.value) }] });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(close, inp.value); } });
+    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  });
+}
+function confirmDialog(title, msg, ok = 'OK', danger = false) {
+  return new Promise(res => {
+    modal({ title, body: h('div', { html: msg }), onDismiss: () => res(false), buttons: [{ label: 'Cancelar', onClick: c => { c(); res(false); } }, { label: ok, cls: danger ? 'danger' : 'primary', onClick: c => { c(); res(true); } }] });
+  });
+}
+function popMenu(anchor, items) {
+  $$('.popmenu').forEach(m => m.remove());
+  const m = h('div', { class: 'popmenu', role: 'menu' });
+  const close = () => { if (!m.isConnected) return; m.classList.add('closing'); setTimeout(() => m.remove(), 130); document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey, true); };
+  for (const it of items) {
+    if (!it) continue;
+    if (it.sep) { m.append(h('div', { class: 'msep' })); continue; }
+    if (it.custom) { m.append(it.custom(close)); continue; }
+    m.append(h('button', { class: 'mi' + (it.danger ? ' danger' : ''), role: 'menuitem', onclick: () => { close(); it.onClick(); } }, it.icon ? icon(it.icon, 'icon sm') : null, it.label, it.checked ? icon('check', 'icon sm chk') : null));
+  }
+  document.body.append(m);
+  const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
+  const mw = m.offsetWidth, mh = m.offsetHeight;
+  let x = r.left, y = r.bottom + 6;
+  if (x + mw > innerWidth - 8) { x = Math.max(8, r.right - mw); m.style.transformOrigin = 'top right'; }
+  if (y + mh > innerHeight - 8) { y = Math.max(8, r.top - mh - 6); m.style.transformOrigin = m.style.transformOrigin.replace('top', 'bottom') || 'bottom left'; }
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  const outside = e => { if (!m.contains(e.target)) close(); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  setTimeout(() => { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true); }, 0);
+  return close;
+}
+function toast(msg, { action, onAction, ms = 5000 } = {}) {
+  const host = $('#toasts');
+  for (const old of [...host.children]) { old.classList.add('closing'); setTimeout(() => old.remove(), 180); }
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, msg));
+  let done = false;
+  const close = () => { if (done) return; done = true; t.classList.add('closing'); setTimeout(() => t.remove(), 200); };
+  if (action) t.append(h('button', { onclick: () => { close(); onAction?.(); } }, action));
+  host.append(t);
+  setTimeout(close, ms);
+  return close;
+}
+function pickFolder(title) {
+  return new Promise(res => {
+    let m;
+    const pick = v => { m.close(); res(v); };
+    const list = h('div', { class: 'tree-pick' });
+    const add = (f, depth) => {
+      list.append(h('div', { class: 'row', style: `--depth:${depth}`, onclick: () => pick(f ? f.id : null) }, f ? folderIcon(f.color) : icon('notes', 'fdot'), h('span', { class: 'name' }, f ? f.name : 'Sem pasta')));
+      if (f) for (const c of folderChildren(f.id)) add(c, depth + 1);
+    };
+    add(null, 0);
+    for (const f of folderChildren(null)) add(f, 0);
+    m = modal({
+      title, body: list, sheet: true, onDismiss: () => res(undefined), buttons: [
+        { label: 'Nova pasta', onClick: async c => { c(); const f = await A.newFolder(null); res(f ? f.id : undefined); } },
+        { label: 'Cancelar', onClick: c => { c(); res(undefined); } }]
+    });
+  });
+}
+async function moveDialog(ids) { if (!ids.length) return; const fid = await pickFolder(ids.length > 1 ? `Mover ${ids.length} notas para…` : 'Mover para…'); if (fid !== undefined) await A.moveNotes(ids, fid); }
+function folderMenu(fid, anchor) {
+  const f = S.folders.get(fid); if (!f) return;
+  popMenu(anchor, [
+    { label: 'Nova subpasta', icon: 'folderPlus', onClick: () => A.newFolder(fid) },
+    { label: 'Renomear', icon: 'edit', onClick: () => A.renameFolder(fid) },
+    { label: 'Mover para…', icon: 'move', onClick: async () => { const t = await pickFolder(`Mover “${f.name}” para…`); if (t !== undefined) A.moveFolder(fid, t); } },
+    { custom: close => h('div', { class: 'palette' }, FOLDER_COLORS.map(c => h('button', { class: ((f.color || null) === c ? 'on' : '') + (c ? '' : ' none'), title: c ? 'Cor' : 'Sem cor', style: `background:${c || 'var(--surface2)'}`, onclick: () => { close(); A.colorFolder(fid, c); } }))) },
+    { sep: true },
+    { label: 'Excluir pasta', icon: 'trash', danger: true, onClick: () => A.deleteFolder(fid) }
+  ]);
+}
+function noteMenu(id, point) {
+  const n = S.notes.get(id); if (!n) return;
+  const ids = S.sel.has(id) ? [...S.sel] : [id];
+  if (n.deleted) return popMenu(point, [
+    { label: 'Restaurar', icon: 'restore', onClick: () => A.restoreNotes(ids) },
+    { label: 'Excluir definitivamente', icon: 'trash', danger: true, onClick: () => A.purgeNotes(ids) }]);
+  popMenu(point, [
+    ids.length === 1 ? { label: 'Abrir', icon: 'notes', onClick: () => openNote(id) } : null,
+    { label: n.pinned ? 'Desafixar' : 'Fixar no topo', icon: 'pin', onClick: () => A.pinNotes(ids, !n.pinned) },
+    { label: 'Mover para…', icon: 'move', onClick: () => moveDialog(ids) },
+    { sep: true },
+    { label: ids.length > 1 ? `Excluir ${ids.length} notas` : 'Excluir', icon: 'trash', danger: true, onClick: () => A.trashNotes(ids) }]);
+}
+function sortMenu(anchor) {
+  const set = v => { S.sort = v; Prefs.set('sort', v); renderList({ animate: true }); };
+  popMenu(anchor, [
+    { label: 'Data de modificação', onClick: () => set('updated'), checked: S.sort === 'updated' },
+    { label: 'Data de criação', onClick: () => set('created'), checked: S.sort === 'created' },
+    { label: 'Título (A–Z)', onClick: () => set('title'), checked: S.sort === 'title' }]);
+}
+
+/* ---------------- arrastar e soltar ---------------- */
+const Drag = {
+  p: null, d: null, lp: null, lpStart: null, suppressClick: false, lastType: 'mouse',
+  init() {
+    document.addEventListener('pointerdown', e => { this.lastType = e.pointerType; }, true);
+    $('#list').addEventListener('pointerdown', e => this.downNote(e));
+    $('#chips').addEventListener('pointerdown', e => this.downNote(e));
+    $('#sidebar').addEventListener('pointerdown', e => this.downFolder(e));
+    window.addEventListener('pointermove', e => this.move(e), { passive: false });
+    window.addEventListener('pointerup', e => this.up(e));
+    window.addEventListener('pointercancel', () => this.cancel());
+    window.addEventListener('blur', () => this.cancel());
+  },
+  downNote(e) {
+    const it = e.target.closest('.note-item'); if (!it || e.button > 0) return;
+    const id = it.dataset.id;
+    if (e.pointerType === 'touch') {                 // celular: segurar seleciona (como no Samsung Notes)
+      this.lpStart = { x: e.clientX, y: e.clientY, el: it };
+      it.classList.add('pressing');
+      this.lp = setTimeout(() => {
+        it.classList.remove('pressing'); this.lpStart = null;
+        navigator.vibrate?.(12);
+        if (!S.sel.has(id)) toggleSel(id);
+        this.suppressClick = true;
+      }, 450);
+      return;
+    }
+    this.p = { kind: 'notes', id, x0: e.clientX, y0: e.clientY, el: it };
+  },
+  downFolder(e) {
+    if (e.pointerType === 'touch' || e.button > 0) return;
+    const row = e.target.closest('.folder-row'); if (!row || e.target.closest('button')) return;
+    this.p = { kind: 'folder', id: row.dataset.fid, x0: e.clientX, y0: e.clientY, el: row };
+  },
+  move(e) {
+    if (this.lpStart) {
+      if (Math.hypot(e.clientX - this.lpStart.x, e.clientY - this.lpStart.y) > 10) { clearTimeout(this.lp); this.lpStart.el.classList.remove('pressing'); this.lpStart = null; }
+      return;
+    }
+    if (this.p && !this.d) { if (Math.hypot(e.clientX - this.p.x0, e.clientY - this.p.y0) > 6) this.begin(e); else return; }
+    if (!this.d) return;
+    e.preventDefault();
+    this.d.x = e.clientX; this.d.y = e.clientY; this.place();
+    this.hit(e.clientX, e.clientY);
+  },
+  begin(e) {
+    const p = this.p; let ids, label, ic;
+    if (p.kind === 'notes') {
+      ids = S.sel.has(p.id) ? [...S.sel] : [p.id];
+      label = displayTitle(S.notes.get(p.id)); ic = icon('notes', 'icon sm');
+      for (const el of $$('#list .note-item')) if (ids.includes(el.dataset.id)) el.classList.add('is-dragging');
+    } else {
+      ids = [p.id]; const f = S.folders.get(p.id); label = f.name; ic = folderIcon(f.color); p.el.classList.add('is-dragging');
+    }
+    const ghost = h('div', { class: 'drag-ghost' }, ic, h('span', {}, label), ids.length > 1 ? h('span', { class: 'badge' }, String(ids.length)) : null);
+    document.body.append(ghost);
+    this.d = { kind: p.kind, ids, ghost, target: null, x: e.clientX, y: e.clientY, from: p.el.getBoundingClientRect() };
+    document.body.classList.add('dragging-any');
+    getSelection()?.removeAllRanges();
+    this.place();
+    if (!reduced()) ghost.animate([{ opacity: 0, scale: .85 }, { opacity: 1, scale: 1 }], { duration: 180, easing: EASE });
+  },
+  place() { this.d.ghost.style.transform = `translate(${this.d.x + 14}px, ${this.d.y + 10}px)`; },
+  valid(el) {
+    if (!el) return false;
+    const fid = el.dataset.dropFolder;
+    if (this.d.kind === 'notes') return true;
+    if (fid === '__trash') return false;
+    if (fid === '__root') return true;
+    return fid !== this.d.ids[0] && !descendants(this.d.ids[0]).includes(fid);
+  },
+  hit(x, y) {
+    const el = document.elementFromPoint(x, y)?.closest('[data-drop-folder]');
+    const t = this.valid(el) ? el : null;
+    if (t === this.d.target) return;
+    this.d.target?.classList.remove('drop-hover'); clearTimeout(this.d.hoverTimer);
+    this.d.target = t;
+    if (!t) return;
+    t.classList.add('drop-hover');
+    const fid = t.dataset.dropFolder, node = t.closest('.tree-node');
+    if (node && !node.classList.contains('open') && folderChildren(fid).length) this.d.hoverTimer = setTimeout(() => toggleExpand(fid, true), 650);
+  },
+  cleanup() {
+    document.body.classList.remove('dragging-any');
+    $$('.is-dragging').forEach(el => el.classList.remove('is-dragging'));
+    if (this.d) { clearTimeout(this.d.hoverTimer); this.d.target?.classList.remove('drop-hover'); }
+  },
+  async up() {
+    if (this.lpStart) { clearTimeout(this.lp); this.lpStart.el.classList.remove('pressing'); this.lpStart = null; }
+    if (this.suppressClick) setTimeout(() => { this.suppressClick = false; }, 60);
+    if (this.p && !this.d) { this.p = null; return; }
+    if (!this.d) return;
+    const d = this.d; this.cleanup(); this.d = null; this.p = null;
+    this.suppressClick = true; setTimeout(() => { this.suppressClick = false; }, 60);
+    const t = d.target;
+    if (!t) { flyGhost(d.ghost, d.from.left, d.from.top, 1); return; }
+    const fid = t.dataset.dropFolder, r = t.getBoundingClientRect();
+    flyGhost(d.ghost, r.left + 24, r.top + r.height / 2 - 16, .3);
+    if (d.kind === 'notes') { if (fid === '__trash') await A.trashNotes(d.ids); else await A.moveNotes(d.ids, fid === '__root' ? null : fid); }
+    else await A.moveFolder(d.ids[0], fid === '__root' ? null : fid);
+    flashRow(fid === '__root' ? d.ids[0] : fid);
+  },
+  cancel() {
+    if (this.lpStart) { clearTimeout(this.lp); this.lpStart.el.classList.remove('pressing'); this.lpStart = null; }
+    this.p = null;
+    if (!this.d) return;
+    const d = this.d; this.cleanup(); this.d = null;
+    flyGhost(d.ghost, d.from.left, d.from.top, 1);
+  }
+};
+function flyGhost(g, x, y, scale) {
+  if (reduced()) { g.remove(); return; }
+  const a = g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: 0 }], { duration: scale < 1 ? 340 : 260, easing: EASE, fill: 'forwards' });
+  a.onfinish = () => g.remove();
+}
+
+/* ---------------- criptografia (senha mestra) ---------------- */
+const Cryp = {
+  b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); },
+  unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
+  async derive(password, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  },
+  async encrypt(key, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+    return { iv: this.b64(iv), ct: this.b64(ct) };
+  },
+  async decrypt(key, iv, ct) {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.unb64(iv) }, key, this.unb64(ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+};
+
+/* ---------------- Google Drive (pasta oculta do app) ---------------- */
+function authErr() { const e = new Error('Reconecte ao Google'); e.auth = true; return e; }
+const Drive = {
+  gisLoaded: null,
+  loadGIS() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    return this.gisLoaded ||= new Promise((res, rej) => {
+      const s = h('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+      s.onload = () => res(); s.onerror = () => { this.gisLoaded = null; rej(new Error('Não consegui carregar o login do Google. Verifique a internet.')); };
+      document.head.append(s);
+    });
+  },
+  tok() { const t = Prefs.get('tok', null); return t && t.exp > now() + 60000 ? t.token : null; },
+  async getToken(interactive) {
+    const t = this.tok(); if (t) return t;
+    if (!interactive) throw authErr();
+    if (!/^https:|^http:\/\/localhost/.test(location.href)) throw new Error('O login do Google só funciona com o app aberto pelo endereço https (GitHub Pages), não direto do arquivo.');
+    await this.loadGIS();
+    return new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({
+        client_id: Sync.clientId(), scope: 'https://www.googleapis.com/auth/drive.appdata',
+        callback: r => {
+          if (r.error) return rej(new Error(r.error_description || r.error));
+          Prefs.set('tok', { token: r.access_token, exp: now() + (r.expires_in || 3600) * 1000 }); Prefs.set('consented', true);
+          res(r.access_token);
+        },
+        error_callback: err => rej(new Error(err?.type === 'popup_closed' ? 'Login cancelado.' : (err?.message || 'Falha no login do Google.')))
+      });
+      tc.requestAccessToken({ prompt: Prefs.get('consented', false) ? '' : 'consent' });
+    });
+  },
+  async req(url, opts = {}, interactive = false) {
+    const go = async tok => fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + tok } });
+    let r = await go(await this.getToken(interactive));
+    if (r.status === 401) { Prefs.set('tok', null); if (!interactive) throw authErr(); r = await go(await this.getToken(true)); }
+    if (!r.ok) { const e = new Error(`O Google Drive respondeu com erro ${r.status}.`); e.status = r.status; try { e.detail = await r.text(); } catch { } throw e; }
+    return r;
+  },
+  async find(i) {
+    const q = encodeURIComponent(`name='${SYNC_FILE}'`);
+    const j = await (await this.req(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`, {}, i)).json();
+    return j.files?.[0] || null;
+  },
+  async download(id, i) { return (await this.req(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {}, i)).text(); },
+  async create(body, i) {
+    const b = 'notas' + Math.random().toString(36).slice(2);
+    const mp = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: SYNC_FILE, parents: ['appDataFolder'] })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
+    return (await (await this.req('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: mp }, i)).json()).id;
+  },
+  async update(id, body, i) { await this.req(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body }, i); },
+  async revoke() { const t = Prefs.get('tok', null); Prefs.set('tok', null); try { if (t && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t.token, () => { }); } catch { } }
+};
+
+/* ---------------- sincronização ---------------- */
+const sameRec = (a, b) => a.type === 'note'
+  ? (a.title || '') === (b.title || '') && (a.html || '') === (b.html || '') && (a.folderId || null) === (b.folderId || null) && !!a.deleted === !!b.deleted && !!a.pinned === !!b.pinned && !!a.purged === !!b.purged && !!a.conflict === !!b.conflict
+  : a.name === b.name && (a.parentId || null) === (b.parentId || null) && (a.color || null) === (b.color || null) && !!a.deleted === !!b.deleted;
+
+/* Junta o que está no aparelho com o que está no Drive, registro por registro.
+   - mudou só de um lado → esse lado vence;
+   - mudou dos dois lados (conflito) → a edição mais recente fica na nota e a outra vira uma cópia "(conflito)". Nada se perde. */
+function mergeSync(remote, base) {
+  const R = new Map(); for (const r of [...(remote.folders || []), ...(remote.notes || [])]) R.set(r.id, r);
+  const L = new Map(); for (const r of [...S.folders.values(), ...S.notes.values()]) L.set(r.id, r);
+  const out = new Map(), pushed = new Map(), localWrites = [], changedIds = new Set();
+  let changedRemote = false, changedLocal = false, conflicts = 0;
+  const setLocal = rec => { (rec.type === 'folder' ? S.folders : S.notes).set(rec.id, rec); localWrites.push(rec); changedIds.add(rec.id); changedLocal = true; };
+  for (const id of new Set([...L.keys(), ...R.keys()])) {
+    const l = L.get(id), r = R.get(id), b = base[id];
+    if (l && !r) { out.set(id, l); pushed.set(id, l.rev); changedRemote = true; continue; }
+    if (!l) { setLocal({ ...r, dirty: false }); base[id] = r.rev; out.set(id, r); continue; }
+    const lc = !!l.dirty;
+    const rc = b === undefined ? !sameRec(l, r) : r.rev !== b;
+    if (!lc && !rc) { if (l.rev !== r.rev) { l.rev = r.rev; localWrites.push(l); } base[id] = r.rev; out.set(id, r); continue; }
+    if (!lc && rc) { setLocal({ ...r, dirty: false }); base[id] = r.rev; out.set(id, r); continue; }
+    const rev = Math.max(l.rev || 0, r.rev || 0, b || 0) + 1;
+    if (!rc || sameRec(l, r)) { l.rev = rev; localWrites.push(l); out.set(id, l); pushed.set(id, rev); changedRemote = true; continue; }
+    // conflito
+    const localWins = (l.updatedAt || 0) >= (r.updatedAt || 0);
+    const loser = localWins ? { ...r } : { ...l };
+    let winner;
+    if (localWins) { l.rev = rev; localWrites.push(l); winner = l; } else { winner = { ...r, rev, dirty: true }; setLocal(winner); }
+    out.set(id, winner); pushed.set(id, rev); changedRemote = true;
+    if (l.type === 'note' && !loser.purged && hasContent(loser) && ((loser.html || '') !== (winner.html || '') || (loser.title || '') !== (winner.title || ''))) {
+      const copy = { ...loser, id: uid(), title: displayTitle(loser) + ' (conflito)', conflict: true, rev: 1, dirty: true, deleted: false, deletedAt: null, purged: false, updatedAt: now() };
+      setLocal(copy); out.set(copy.id, copy); pushed.set(copy.id, 1); conflicts++;
+    }
+  }
+  const payload = { folders: [], notes: [] };
+  for (const r of out.values()) { const { dirty, ...rest } = r; (r.type === 'folder' ? payload.folders : payload.notes).push(rest); }
+  return { payload, pushed, localWrites, changedRemote, changedLocal, changedIds, conflicts };
+}
+
+const Sync = {
+  state: 'off', msg: '', running: false, again: false, key: null, salt: null, timer: null, backend: null,
+  clientId() { return (Prefs.get('clientId', '') || GOOGLE_CLIENT_ID || '').trim(); },
+  enabled() { return !!Prefs.get('syncOn', false); },
+  async init() {
+    this.backend = this.backend || Drive;
+    setInterval(() => { if (document.visibilityState === 'visible') this.sync(false); }, 90000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.sync(false); else { saveDebounced.flush(); } });
+    window.addEventListener('online', () => this.sync(false));
+    if (!this.enabled()) { this.set('off'); return; }
+    this.key = await DB.get('meta', 'syncKey'); this.salt = await DB.get('meta', 'syncSalt');
+    if (!this.key) { this.set('locked'); return; }
+    this.set('idle');
+    this.sync(false);
+  },
+  schedule() { if (!this.enabled() || !this.key) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(false), 4000); },
+  set(state, msg = '') { this.state = state; this.msg = msg; renderSyncChip(); },
+  async connect() {
+    if (!this.clientId()) throw new Error('Cole o ID do cliente Google antes de conectar.');
+    this.backend = this.backend || Drive;
+    this.set('syncing');
+    try {
+      if (this.backend === Drive) await Drive.getToken(true);
+      const f = await this.backend.find(true);
+      let salt, key, fileId = null;
+      if (!f) {
+        const pw = await askPassword(true); if (!pw) { this.set(this.enabled() ? 'idle' : 'off'); return false; }
+        salt = crypto.getRandomValues(new Uint8Array(16)); key = await Cryp.derive(pw, salt);
+      } else {
+        fileId = f.id;
+        const env = JSON.parse(await this.backend.download(f.id, true));
+        salt = Cryp.unb64(env.salt);
+        for (; ;) {
+          const pw = await askPassword(false); if (!pw) { this.set(this.enabled() ? 'locked' : 'off'); return false; }
+          key = await Cryp.derive(pw, salt);
+          try { await Cryp.decrypt(key, env.iv, env.ct); break; } catch { toast('Senha incorreta. Tente de novo.'); }
+        }
+      }
+      this.key = key; this.salt = Cryp.b64(salt);
+      await DB.put('meta', 'syncKey', key); await DB.put('meta', 'syncSalt', this.salt); await DB.put('meta', 'syncBase', {});
+      Prefs.set('syncOn', true); Prefs.set('fileId', fileId);
+      this.set('idle');
+      await this.sync(true);
+      return true;
+    } catch (e) { this.set(this.enabled() ? 'error' : 'off', e.message); throw e; }
+  },
+  async disconnect() {
+    Prefs.set('syncOn', false); Prefs.set('fileId', null);
+    await DB.del('meta', 'syncKey'); await DB.del('meta', 'syncSalt'); await DB.del('meta', 'syncBase');
+    this.key = null; this.salt = null;
+    if (this.backend === Drive) await Drive.revoke();
+    this.set('off');
+  },
+  async sync(interactive = false) {
+    if (!this.enabled()) return;
+    if (!this.key) { this.set('locked'); return; }
+    if (!navigator.onLine) { this.set('offline'); return; }
+    if (this.running) { this.again = true; return; }
+    this.running = true; this.set('syncing');
+    try {
+      await saveDebounced.flush();
+      let fileId = Prefs.get('fileId', null), env = null;
+      if (fileId) { try { env = JSON.parse(await this.backend.download(fileId, interactive)); } catch (e) { if (e.status === 404) fileId = null; else throw e; } }
+      if (!fileId) { const f = await this.backend.find(interactive); if (f) { fileId = f.id; env = JSON.parse(await this.backend.download(fileId, interactive)); } }
+      let remote = { folders: [], notes: [] };
+      if (env) {
+        if (env.salt !== this.salt) { this.key = null; await DB.del('meta', 'syncKey'); this.set('locked', 'A senha mestra foi trocada em outro aparelho.'); return; }
+        remote = await Cryp.decrypt(this.key, env.iv, env.ct);
+      }
+      const base = (await DB.get('meta', 'syncBase')) || {};
+      const m = mergeSync(remote, base);
+      await DB.putMany('folders', m.localWrites.filter(r => r.type === 'folder'));
+      await DB.putMany('notes', m.localWrites.filter(r => r.type === 'note'));
+      await DB.put('meta', 'syncBase', base);
+      if (m.changedRemote || !env) {
+        const enc = await Cryp.encrypt(this.key, m.payload);
+        const body = JSON.stringify({ app: 'notas', v: 1, salt: this.salt, iv: enc.iv, ct: enc.ct, savedAt: now() });
+        if (fileId) await this.backend.update(fileId, body, interactive); else fileId = await this.backend.create(body, interactive);
+        Prefs.set('fileId', fileId);
+        const done = [];
+        for (const [id, rev] of m.pushed) { const r = S.notes.get(id) || S.folders.get(id); if (r && r.rev === rev && r.dirty) { r.dirty = false; done.push(r); } base[id] = rev; }
+        await DB.putMany('folders', done.filter(r => r.type === 'folder'));
+        await DB.putMany('notes', done.filter(r => r.type === 'note'));
+        await DB.put('meta', 'syncBase', base);
+      }
+      Prefs.set('lastSync', now());
+      this.set('idle');
+      if (m.changedLocal) afterRemoteChanges(m.changedIds);
+      if (m.conflicts) toast(`${plural(m.conflicts, 'conflito encontrado', 'conflitos encontrados')}: as duas versões foram mantidas.`);
+    } catch (e) {
+      console.warn('sync', e);
+      if (e.auth) this.set('auth'); else this.set('error', e.message || String(e));
+    } finally {
+      this.running = false;
+      if (this.again) { this.again = false; setTimeout(() => this.sync(false), 400); }
+    }
+  }
+};
+function afterRemoteChanges(ids) {
+  renderSidebar(); renderList({ animate: true });
+  if (S.open && ids.has(S.open)) {
+    const n = S.notes.get(S.open);
+    const editing = Ed.body && (document.activeElement === Ed.body || document.activeElement === Ed.title);
+    if (!n || n.purged) closeNote();
+    else if (!editing) { const st = $('#ed-scroll')?.scrollTop; renderEditor(); if (st) $('#ed-scroll').scrollTop = st; }
+    else toast('Esta nota foi alterada em outro aparelho.', { action: 'Recarregar', onAction: () => renderEditor() });
+  }
+}
+function renderSyncChip() {
+  const chip = $('#sync-chip'), mini = $('#sync-mini'); if (!chip) return;
+  const st = Sync.state, last = Prefs.get('lastSync', 0);
+  const map = {
+    off: ['cloudOff', 'Sincronização desligada', ''], idle: ['cloudOk', last ? 'Sincronizado ' + fmtDate(last) : 'Sincronizado', ''],
+    syncing: ['sync', 'Sincronizando…', ''], auth: ['warn', 'Toque para reconectar', 'warn'], locked: ['lock', 'Digite a senha mestra', 'warn'],
+    error: ['warn', 'Erro ao sincronizar', 'err'], offline: ['cloudOff', 'Sem internet', '']
+  };
+  const [ic, label, cls] = map[st] || map.off;
+  const mk = () => { const s = icon(ic, 'icon sm'); if (st === 'syncing') s.classList.add('spin'); return s; };
+  chip.className = 'sync-chip ' + cls; chip.replaceChildren(mk(), h('span', {}, label));
+  chip.title = Sync.msg || label;
+  if (mini) { mini.replaceChildren(mk()); mini.title = Sync.msg || label; mini.style.color = cls === 'warn' ? 'var(--accent)' : cls === 'err' ? 'var(--danger)' : ''; mini.classList.toggle('hidden', st === 'off'); }
+}
+async function onSyncChip() {
+  const st = Sync.state;
+  if (st === 'off') return openSettings();
+  if (st === 'locked') { try { await Sync.connect(); } catch (e) { toast(e.message); } return; }
+  if (st === 'error') toast(Sync.msg || 'Erro ao sincronizar.', { action: 'Tentar de novo', onAction: () => Sync.sync(true) });
+  else Sync.sync(true);
+}
+function askPassword(isNew) {
+  return new Promise(res => {
+    const p1 = h('input', { class: 'input', type: 'password', autocomplete: isNew ? 'new-password' : 'current-password', placeholder: 'Senha mestra' });
+    const p2 = isNew ? h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: 'Repita a senha' }) : null;
+    const err = h('div', { class: 'err-text' });
+    const body = h('div', {},
+      h('p', { class: 'hint', style: 'margin-top:0' }, isNew
+        ? 'Crie a senha que vai criptografar suas notas no Google Drive. Ela será pedida uma vez em cada aparelho. Se você esquecê-la, a cópia no Drive fica ilegível (as notas que estão nos aparelhos continuam acessíveis).'
+        : 'Digite a senha mestra que você criou no primeiro aparelho.'),
+      h('div', { class: 'field' }, p1), p2 ? h('div', { class: 'field' }, p2) : null, err);
+    const submit = close => {
+      if (isNew && p1.value.length < 6) { err.textContent = 'Use pelo menos 6 caracteres.'; return; }
+      if (isNew && p1.value !== p2.value) { err.textContent = 'As senhas não conferem.'; return; }
+      if (!p1.value) return;
+      close(); res(p1.value);
+    };
+    const m = modal({ title: isNew ? 'Criar senha mestra' : 'Senha mestra', body, onDismiss: () => res(null), buttons: [{ label: 'Cancelar', onClick: c => { c(); res(null); } }, { label: 'Continuar', cls: 'primary', onClick: submit }] });
+    for (const i of [p1, p2]) i?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(m.close); } });
+    setTimeout(() => p1.focus(), 60);
+  });
+}
+
+/* ---------------- importar / exportar ---------------- */
+async function importDocxFiles(files) {
+  files = [...files].filter(f => /\.docx$/i.test(f.name));
+  if (!files.length) return;
+  const parser = new DOMParser();
+  let folder = liveFolders().find(f => !f.parentId && f.name === 'Importadas');
+  if (!folder) { folder = newFolderRec({ name: 'Importadas' }); await Store.put(folder); }
+  const recs = [], errors = []; let images = 0, chunks = 0;
+  const closeProgress = toast(`Importando ${files.length} arquivos…`, { ms: 60000 });
+  for (const file of files) {
+    try {
+      const r = await Importer.parseNoteFile(file.name, new Uint8Array(await file.arrayBuffer()), { parser, knownTags: KNOWN_TAGS });
+      const ts = r.date || now();
+      recs.push(newNoteRec({ title: r.title, html: r.html, text: htmlToText(r.html), folderId: folder.id, createdAt: ts, updatedAt: ts }));
+      images += r.stats.images; chunks += r.stats.chunks;
+    } catch (e) { errors.push(`${file.name}: ${e.message}`); }
+  }
+  await Store.putMany(recs);
+  closeProgress();
+  setView(folder.id);
+  flashRow(folder.id);
+  modal({
+    title: 'Importação concluída', body: h('div', {},
+      h('p', { style: 'margin-top:0' }, `${plural(recs.length, 'nota importada', 'notas importadas')} para a pasta “Importadas”${images ? `, com ${plural(images, 'imagem', 'imagens')}` : ''}.`),
+      h('p', { class: 'hint' }, 'Agora é só arrastar as notas para as pastas certas (no celular: segure a nota e use “Mover”).'),
+      errors.length ? h('div', {}, h('p', { style: 'color:var(--danger);margin-bottom:4px' }, `${plural(errors.length, 'arquivo não pôde', 'arquivos não puderam')} ser lido${errors.length > 1 ? 's' : ''}:`), h('div', { class: 'hint' }, errors.map(x => h('div', {}, x)))) : null),
+    buttons: [{ label: 'OK', cls: 'primary', onClick: c => c() }]
+  });
+}
+function exportBackup() {
+  const strip = r => { const { dirty, ...rest } = r; return rest; };
+  const data = { app: 'notas-backup', v: 1, exportedAt: new Date().toISOString(), folders: [...S.folders.values()].map(strip), notes: [...S.notes.values()].map(strip) };
+  download(`${today()} - Backup Notas.json`, JSON.stringify(data), 'application/json');
+  toast('Backup exportado.');
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'notas-backup') throw new Error('Este arquivo não é um backup do Notas.');
+    const recs = [];
+    for (const r of [...(data.folders || []), ...(data.notes || [])]) {
+      if (!r.id || !['folder', 'note'].includes(r.type)) continue;
+      const cur = (r.type === 'folder' ? S.folders : S.notes).get(r.id);
+      if (cur && (cur.updatedAt || 0) >= (r.updatedAt || 0)) continue;
+      recs.push({ ...r, rev: Math.max(r.rev || 1, cur?.rev || 0) + 1, dirty: true });
+    }
+    await Store.putMany(recs); renderAll({ fade: true });
+    toast(recs.length ? `${plural(recs.length, 'item restaurado', 'itens restaurados')} do backup.` : 'Nada novo no backup: tudo já estava aqui.');
+  } catch (e) { toast('Não consegui ler o backup: ' + e.message); }
+}
+
+/* ---------------- configurações ---------------- */
+function actRow(ic, title, desc, fn) {
+  return h('button', { class: 'act-row', onclick: fn }, h('span', { class: 'ai' }, icon(ic)), h('span', {}, h('div', { class: 'at' }, title), h('div', { class: 'ad' }, desc)), icon('chev', 'icon chev'));
+}
+function openSettings() {
+  closeDrawer();
+  const seg = (opts, cur, onPick) => {
+    const wrap = h('div', { class: 'seg' });
+    for (const [v, lab] of opts) wrap.append(h('button', { class: v === cur ? 'on' : '', onclick: e => { wrap.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); onPick(v); } }, lab));
+    return wrap;
+  };
+  const fs = Prefs.get('fs', defaultFs());
+  const fsLabel = h('b', {}, fs + ' px');
+  const preview = h('div', { class: 'fs-preview', style: `font-size:${fs}px` }, 'Assim fica o texto das suas notas neste aparelho.');
+  const range = h('input', { type: 'range', min: 13, max: 24, step: 1, value: fs, 'aria-label': 'Tamanho do texto' });
+  range.value = fs;
+  const paint = () => range.style.setProperty('--p', ((range.value - 13) / 11 * 100) + '%');
+  paint();
+  range.addEventListener('input', () => { Prefs.set('fs', +range.value); applyFs(); fsLabel.textContent = range.value + ' px'; preview.style.fontSize = range.value + 'px'; paint(); });
+
+  const cid = h('input', { class: 'input', placeholder: '123456-abc.apps.googleusercontent.com', value: Sync.clientId(), autocomplete: 'off', spellcheck: 'false' });
+  cid.value = Sync.clientId();
+  cid.addEventListener('change', () => Prefs.set('clientId', cid.value.trim()));
+  const syncBox = h('div', {});
+  const drawSync = () => {
+    const on = Sync.enabled(), last = Prefs.get('lastSync', 0);
+    syncBox.replaceChildren(...[
+      h('p', { class: 'hint', style: 'margin:0 0 6px' }, on
+        ? (Sync.key ? `Conectado. Última sincronização: ${last ? fmtFull(last) : 'ainda não'}.` : 'Conectado, mas este aparelho precisa da senha mestra.')
+        : 'As notas ficam só neste aparelho. Conecte para sincronizar com o celular/PC pelo Google Drive (numa pasta oculta, criptografada com a sua senha mestra).'),
+      Sync.msg && Sync.state === 'error' ? h('p', { class: 'err-text' }, Sync.msg) : null,
+      on ? null : h('div', { class: 'field' }, h('label', {}, 'ID do cliente Google (OAuth)'), cid),
+      h('div', { class: 'btn-row' },
+        !on || !Sync.key ? h('button', { class: 'btn primary', onclick: async e => { Prefs.set('clientId', cid.value.trim()); e.currentTarget.disabled = true; try { await Sync.connect(); } catch (err) { toast(err.message); } drawSync(); } }, icon('cloud'), on ? 'Digitar senha mestra' : 'Conectar ao Google Drive') : null,
+        on && Sync.key ? h('button', { class: 'btn', onclick: async () => { await Sync.sync(true); drawSync(); } }, icon('sync'), 'Sincronizar agora') : null,
+        on ? h('button', { class: 'btn ghost', onclick: async () => { if (await confirmDialog('Desconectar', 'Este aparelho para de sincronizar. As notas continuam aqui e no Drive.', 'Desconectar')) { await Sync.disconnect(); drawSync(); } } }, 'Desconectar') : null)
+    ].filter(Boolean));
+  };
+  drawSync();
+  const body = h('div', {},
+    h('div', { class: 'set-sec' }, h('h3', {}, icon('palette'), 'Aparência', h('span', { class: 'hint', style: 'font-weight:500' }, '· só neste aparelho')),
+      h('div', { class: 'field' }, h('label', { class: 'fs-head' }, 'Tamanho do texto das notas', fsLabel), range, preview),
+      h('div', { class: 'set-grid' },
+        h('div', { class: 'field' }, h('label', {}, 'Tema'), seg([['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']], Prefs.get('theme', 'auto'), v => { Prefs.set('theme', v); applyTheme(); })),
+        h('div', { class: 'field' }, h('label', {}, 'Animações'), seg([['on', 'Ligadas'], ['off', 'Desligadas']], Prefs.get('motion', 'on'), v => { Prefs.set('motion', v); applyMotion(); })))),
+    h('div', { class: 'set-sec' }, h('h3', {}, icon('cloud'), 'Sincronização'), syncBox),
+    h('div', { class: 'set-sec' }, h('h3', {}, icon('upload'), 'Importar e exportar'),
+      h('div', { class: 'act-list' },
+        actRow('word', 'Importar do Word', 'Notas exportadas do Samsung Notes (.docx)', () => $('#file-docx').click()),
+        actRow('download', 'Exportar backup', 'Salva todas as notas num arquivo .json', exportBackup),
+        actRow('restore', 'Restaurar backup', 'Traz de volta um backup salvo', () => $('#file-backup').click()))),
+    h('div', { class: 'set-foot' }, `Notas v${APP_VERSION} · ${plural(liveNotes().length, 'nota', 'notas')} · ${plural(liveFolders().length, 'pasta', 'pastas')}`));
+  modal({ title: 'Configurações', body, wide: true, sheet: isMobile() });
+}
+
+/* ---------------- eventos gerais ---------------- */
+function bindUI() {
+  for (const el of $$('[data-icon]')) el.prepend(icon(el.dataset.icon));
+  $('#btn-menu').onclick = openDrawer;
+  $('#scrim').onclick = closeDrawer;
+  $('#btn-new').onclick = () => A.newNote();
+  $('#fab').onclick = () => A.newNote();
+  $('#btn-new-folder').onclick = () => A.newFolder(null);
+  $('#btn-settings').onclick = openSettings;
+  $('#sync-chip').onclick = onSyncChip;
+  $('#sync-mini').onclick = onSyncChip;
+  $('#btn-sort').onclick = e => sortMenu(e.currentTarget);
+  $('#sel-cancel').onclick = clearSelection;
+  $('#btn-empty-trash').onclick = () => A.emptyTrash();
+  const search = $('#search');
+  const doSearch = debounce(() => { S.search = search.value; clearSelection(); renderSidebar(); renderList({ fade: false }); }, 120);
+  search.addEventListener('input', doSearch);
+  search.addEventListener('keydown', e => { if (e.key === 'Escape') { search.value = ''; doSearch(); doSearch.flush(); search.blur(); } });
+
+  $('#sidebar').addEventListener('click', e => {
+    if (Drag.suppressClick) return;
+    const tg = e.target.closest('[data-act="toggle"]'); if (tg) { e.stopPropagation(); toggleExpand(tg.closest('.folder-row').dataset.fid); return; }
+    const mm = e.target.closest('[data-act="fmenu"]'); if (mm) { e.stopPropagation(); folderMenu(mm.closest('.folder-row').dataset.fid, mm); return; }
+    const row = e.target.closest('.row'); if (!row) return;
+    if (row.dataset.view) setView(row.dataset.view);
+    else if (row.dataset.fid) setView(row.dataset.fid);
+  });
+  $('#sidebar').addEventListener('contextmenu', e => {
+    const row = e.target.closest('.folder-row'); if (!row) return;
+    e.preventDefault(); folderMenu(row.dataset.fid, { x: e.clientX, y: e.clientY });
+  });
+  $('#chips').addEventListener('click', e => { if (Drag.suppressClick) return; const c = e.target.closest('[data-chip]'); if (c) setView(c.dataset.chip); });
+  $('#list').addEventListener('click', e => {
+    if (Drag.suppressClick) return;
+    const it = e.target.closest('.note-item'); if (!it) return;
+    const id = it.dataset.id;
+    if (e.shiftKey && S.anchor) { selectRange(S.anchor, id); return; }
+    if (e.ctrlKey || e.metaKey) { toggleSel(id); return; }
+    if (S.sel.size) { toggleSel(id); return; }
+    S.anchor = id;
+    openNote(id);
+  });
+  $('#list').addEventListener('contextmenu', e => {
+    const it = e.target.closest('.note-item'); if (!it) return;
+    e.preventDefault();
+    if (Drag.lastType === 'touch') {                // no celular, segurar = selecionar (reforço caso o navegador cancele o toque)
+      if (!S.sel.has(it.dataset.id)) { navigator.vibrate?.(12); toggleSel(it.dataset.id); }
+      Drag.suppressClick = true; setTimeout(() => { Drag.suppressClick = false; }, 400);
+      return;
+    }
+    noteMenu(it.dataset.id, { x: e.clientX, y: e.clientY });
+  });
+  $('#file-img').addEventListener('change', async e => { for (const f of e.target.files) await insertImageFile(f); e.target.value = ''; });
+  $('#file-docx').addEventListener('change', async e => { $$('.overlay').forEach(o => o.remove()); await importDocxFiles(e.target.files); e.target.value = ''; });
+  $('#file-backup').addEventListener('change', async e => { if (e.target.files[0]) await importBackup(e.target.files[0]); e.target.value = ''; });
+
+  document.addEventListener('keydown', e => {
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+    if (e.key === 'Escape' && !typing) { if (S.sel.size) clearSelection(); else if (document.body.classList.contains('drawer-open')) closeDrawer(); }
+    if (e.key === 'Delete' && !typing && S.sel.size) { if (S.view === 'trash') A.purgeNotes([...S.sel]); else A.trashNotes([...S.sel]); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing && !$('.overlay')) {
+      const ids = visibleNotes().map(n => n.id); if (ids.length) { e.preventDefault(); ids.forEach(id => S.sel.add(id)); syncSelUI(); }
+    }
+    if (e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); A.newNote(); }
+  });
+  window.addEventListener('popstate', () => {
+    if (document.body.classList.contains('note-open')) closeNote({ fromPop: true });
+    else if (S.sel.size) clearSelection();
+  });
+  window.addEventListener('pagehide', () => saveDebounced.flush());
+  window.addEventListener('resize', debounce(() => {
+    if (isMobile() && S.open && !document.body.classList.contains('note-open')) document.body.classList.add('note-open');
+    if (!isMobile()) closeDrawer();
+  }, 150));
+  // arrastar arquivos .docx direto na janela também importa
+  window.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file') && !e.target.closest?.('.note-body')) e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    if (e.target.closest?.('.note-body')) return;
+    const files = [...(e.dataTransfer?.files || [])].filter(f => /\.docx$/i.test(f.name));
+    if (files.length) { e.preventDefault(); importDocxFiles(files); }
+  });
+}
+
+async function boot() {
+  applyTheme(); applyFs(); applyMotion();
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { }
+  bindUI();
+  await Store.load();
+  if (S.view !== 'all' && S.view !== 'trash' && !liveFolder(S.view)) S.view = 'all';
+  await purgeOldTrash();
+  renderAll();
+  renderEditor();
+  Drag.init();
+  await Sync.init();
+  renderSyncChip();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+}
+boot();
+
+</script>
+</body>
+</html>
