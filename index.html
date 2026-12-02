@@ -729,7 +729,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1978,9 +1978,17 @@ function askPassword(isNew) {
 }
 
 /* ---------------- importar / exportar ---------------- */
+let importing = false;
 async function importDocxFiles(files) {
   files = [...files].filter(f => /\.docx$/i.test(f.name));
   if (!files.length) return;
+  if (importing) return;                       // impede duas importações ao mesmo tempo (o evento pode disparar duas vezes)
+  importing = true;
+  try { await runImport(files); } finally { importing = false; }
+}
+async function runImport(files) {
+  const seen = new Set(liveNotes().map(n => (n.title || '') + '\u0000' + (n.html || '')));
+  let skipped = 0;
   const parser = new DOMParser();
   let folder = liveFolders().find(f => !f.parentId && f.name === 'Importadas');
   if (!folder) { folder = newFolderRec({ name: 'Importadas' }); await Store.put(folder); }
@@ -1989,6 +1997,9 @@ async function importDocxFiles(files) {
   for (const file of files) {
     try {
       const r = await Importer.parseNoteFile(file.name, new Uint8Array(await file.arrayBuffer()), { parser, knownTags: KNOWN_TAGS });
+      const key = r.title + '\u0000' + r.html;
+      if (seen.has(key)) { skipped++; continue; }   // nota idêntica já existe: não duplica
+      seen.add(key);
       const ts = r.date || now();
       recs.push(newNoteRec({ title: r.title, html: r.html, text: htmlToText(r.html), folderId: folder.id, createdAt: ts, updatedAt: ts }));
       images += r.stats.images; chunks += r.stats.chunks;
@@ -1996,11 +2007,11 @@ async function importDocxFiles(files) {
   }
   await Store.putMany(recs);
   closeProgress();
-  setView(folder.id);
-  flashRow(folder.id);
+  if (recs.length) { setView(folder.id); flashRow(folder.id); }
   modal({
     title: 'Importação concluída', body: h('div', {},
       h('p', { style: 'margin-top:0' }, `${plural(recs.length, 'nota importada', 'notas importadas')} para a pasta “Importadas”${images ? `, com ${plural(images, 'imagem', 'imagens')}` : ''}.`),
+      skipped ? h('p', { class: 'hint' }, `${plural(skipped, 'arquivo ignorado porque a nota já existia', 'arquivos ignorados porque as notas já existiam')} (nada foi duplicado).`) : null,
       h('p', { class: 'hint' }, 'Agora é só arrastar as notas para as pastas certas (no celular: segure a nota e use “Mover”).'),
       errors.length ? h('div', {}, h('p', { style: 'color:var(--danger);margin-bottom:4px' }, `${plural(errors.length, 'arquivo não pôde', 'arquivos não puderam')} ser lido${errors.length > 1 ? 's' : ''}:`), h('div', { class: 'hint' }, errors.map(x => h('div', {}, x)))) : null),
     buttons: [{ label: 'OK', cls: 'primary', onClick: c => c() }]
