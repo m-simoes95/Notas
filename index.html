@@ -112,9 +112,9 @@ input,select,textarea{font:inherit;color:inherit}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* alvo de arrastar */
-.drop-hover{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important;transform:scale(1.02)}
-.drop-pulse{animation:pulse 520ms var(--ease)}
-@keyframes pulse{0%{background:var(--accent-soft);transform:scale(1.04)}100%{transform:scale(1)}}
+.drop-hover{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 1.5px var(--accent)!important}
+.drop-pulse{animation:pulse 650ms var(--ease)}
+@keyframes pulse{0%{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}100%{background:transparent;box-shadow:inset 0 0 0 1.5px transparent}}
 
 /* ================= Lista ================= */
 .list-head{padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px}
@@ -376,6 +376,18 @@ body.dragging-any, body.dragging-any *{cursor:grabbing!important;user-select:non
 
 .set-grid{display:grid;grid-template-columns:3fr 2fr;gap:12px}
 @media (max-width:520px){.set-grid{grid-template-columns:1fr;gap:0}}
+
+/* alças para redimensionar as colunas (PC) */
+#app{position:relative}
+.resizer{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;z-index:15;cursor:col-resize;touch-action:none}
+.resizer::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;border-radius:1px;background:transparent;transition:background var(--dur-fast) var(--ease)}
+.resizer:hover::after{background:var(--line-strong)}
+.resizer.active::after{background:var(--accent)}
+.rz-side{left:var(--sidebar-w)}
+.rz-list{left:calc(var(--sidebar-w) + var(--list-w))}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}
+body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transition:none!important}
+@media (max-width:860px){.resizer{display:none}}
 
 </style>
 </head>
@@ -729,7 +741,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -914,14 +926,43 @@ const Store = {
   async put(r) {
     (r.type === 'folder' ? S.folders : S.notes).set(r.id, r);
     await DB.put(r.type === 'folder' ? 'folders' : 'notes', r.id, r);
+    Tabs.changed();
     Sync.schedule();
   },
   async putMany(rs) {
     for (const r of rs) (r.type === 'folder' ? S.folders : S.notes).set(r.id, r);
     await DB.putMany('folders', rs.filter(r => r.type === 'folder'));
     await DB.putMany('notes', rs.filter(r => r.type === 'note'));
+    if (rs.length) Tabs.changed();
     Sync.schedule();
+  },
+  /* relê tudo do banco (que é compartilhado entre abas): o banco é a fonte da verdade */
+  async reload() {
+    const fs = await DB.all('folders'), ns = await DB.all('notes');
+    S.folders = new Map(fs.map(f => [f.id, f]));
+    S.notes = new Map(ns.map(n => [n.id, n]));
   }
+};
+
+/* ---------------- várias abas abertas ao mesmo tempo ----------------
+   Cada aba avisa as outras quando grava; as outras releem o banco e se redesenham.
+   Assim nenhuma aba fica com uma versão velha das notas na memória. */
+const Tabs = {
+  bc: ('BroadcastChannel' in window) ? new BroadcastChannel('notas-app') : null,
+  init() {
+    if (!this.bc) return;
+    this.bc.onmessage = e => { if (e.data?.type === 'changed') this.refresh(); };
+  },
+  changed() { try { this.bc?.postMessage({ type: 'changed', at: now() }); } catch { } },
+  refresh: debounce(async () => {
+    const editing = Ed.body && (document.activeElement === Ed.body || document.activeElement === Ed.title);
+    if (editing) await saveDebounced.flush();
+    await Store.reload();
+    if (S.open && (!S.notes.get(S.open) || S.notes.get(S.open).purged)) { closeNote({ keepList: true }); }
+    renderAll();
+    if (S.open && !editing) { const st = $('#ed-scroll')?.scrollTop; renderEditor(); if (st) $('#ed-scroll').scrollTop = st; }
+    else if (S.open) renderEditorHeader();
+  }, 150)
 };
 const newNoteRec = (o = {}) => ({ id: uid(), type: 'note', title: '', html: '', text: '', folderId: null, pinned: false, createdAt: now(), updatedAt: now(), rev: 1, dirty: true, deleted: false, deletedAt: null, purged: false, conflict: false, ...o });
 const newFolderRec = (o = {}) => ({ id: uid(), type: 'folder', name: 'Nova pasta', parentId: null, color: null, createdAt: now(), updatedAt: now(), rev: 1, dirty: true, deleted: false, purged: false, ...o });
@@ -1714,6 +1755,44 @@ function flyGhost(g, x, y, scale) {
   a.onfinish = () => g.remove();
 }
 
+/* ---------------- colunas redimensionáveis (PC) ---------------- */
+const Resize = {
+  LIM: { side: [190, 420], list: [250, 600] }, EDITOR_MIN: 380,
+  init() {
+    const w = Prefs.get('cols', null);
+    if (w) this.apply(w.side, w.list);
+    for (const [cls, key] of [['rz-side', 'side'], ['rz-list', 'list']]) {
+      const hdl = h('div', { class: 'resizer ' + cls, title: 'Arraste para ajustar a largura · duplo clique volta ao padrão' });
+      hdl.addEventListener('pointerdown', e => this.start(e, key, hdl));
+      hdl.addEventListener('dblclick', () => { Prefs.set('cols', null); document.documentElement.style.removeProperty('--sidebar-w'); document.documentElement.style.removeProperty('--list-w'); });
+      $('#app').append(hdl);
+    }
+  },
+  cur() { const cs = getComputedStyle(document.documentElement); return { side: parseFloat(cs.getPropertyValue('--sidebar-w')), list: parseFloat(cs.getPropertyValue('--list-w')) }; },
+  apply(side, list) { const r = document.documentElement.style; r.setProperty('--sidebar-w', side + 'px'); r.setProperty('--list-w', list + 'px'); },
+  start(e, key, hdl) {
+    if (e.button > 0 || isMobile()) return;
+    e.preventDefault();
+    const c0 = this.cur(), x0 = e.clientX;
+    hdl.classList.add('active'); document.body.classList.add('resizing');
+    hdl.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const dx = ev.clientX - x0; let { side, list } = c0;
+      if (key === 'side') side = Math.min(this.LIM.side[1], Math.max(this.LIM.side[0], c0.side + dx));
+      else list = Math.min(this.LIM.list[1], Math.max(this.LIM.list[0], c0.list + dx));
+      const maxSum = innerWidth - this.EDITOR_MIN;
+      if (side + list > maxSum) { if (key === 'side') side = maxSum - list; else list = maxSum - side; }
+      this.apply(Math.round(side), Math.round(list));
+    };
+    const up = () => {
+      hdl.classList.remove('active'); document.body.classList.remove('resizing');
+      hdl.removeEventListener('pointermove', move); hdl.removeEventListener('pointerup', up); hdl.removeEventListener('pointercancel', up);
+      Prefs.set('cols', this.cur());
+    };
+    hdl.addEventListener('pointermove', move); hdl.addEventListener('pointerup', up); hdl.addEventListener('pointercancel', up);
+  }
+};
+
 /* ---------------- criptografia (senha mestra) ---------------- */
 const Cryp = {
   b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); },
@@ -1806,7 +1885,11 @@ function mergeSync(remote, base) {
     if (!l) { setLocal({ ...r, dirty: false }); base[id] = r.rev; out.set(id, r); continue; }
     const lc = !!l.dirty;
     const rc = b === undefined ? !sameRec(l, r) : r.rev !== b;
-    if (!lc && !rc) { if (l.rev !== r.rev) { l.rev = r.rev; localWrites.push(l); } base[id] = r.rev; out.set(id, r); continue; }
+    if (!lc && !rc) {
+      if (!sameRec(l, r)) setLocal({ ...r, dirty: false });          // cópia local velha (ex.: outra aba): o Drive vale
+      else if (l.rev !== r.rev) { l.rev = r.rev; localWrites.push(l); }
+      base[id] = r.rev; out.set(id, r); continue;
+    }
     if (!lc && rc) { setLocal({ ...r, dirty: false }); base[id] = r.rev; out.set(id, r); continue; }
     const rev = Math.max(l.rev || 0, r.rev || 0, b || 0) + 1;
     if (!rc || sameRec(l, r)) { l.rev = rev; localWrites.push(l); out.set(id, l); pushed.set(id, rev); changedRemote = true; continue; }
@@ -1885,8 +1968,14 @@ const Sync = {
     if (!navigator.onLine) { this.set('offline'); return; }
     if (this.running) { this.again = true; return; }
     this.running = true; this.set('syncing');
+    // trava entre abas: só uma aba sincroniza por vez
+    if (navigator.locks) await navigator.locks.request('notas-sync', () => this._sync(interactive));
+    else await this._sync(interactive);
+  },
+  async _sync(interactive) {
     try {
       await saveDebounced.flush();
+      await Store.reload();                     // parte do que está gravado (outra aba pode ter mudado algo)
       let fileId = Prefs.get('fileId', null), env = null;
       if (fileId) { try { env = JSON.parse(await this.backend.download(fileId, interactive)); } catch (e) { if (e.status === 404) fileId = null; else throw e; } }
       if (!fileId) { const f = await this.backend.find(interactive); if (f) { fileId = f.id; env = JSON.parse(await this.backend.download(fileId, interactive)); } }
@@ -1913,7 +2002,7 @@ const Sync = {
       }
       Prefs.set('lastSync', now());
       this.set('idle');
-      if (m.changedLocal) afterRemoteChanges(m.changedIds);
+      if (m.changedLocal) { afterRemoteChanges(m.changedIds); Tabs.changed(); }
       if (m.conflicts) toast(`${plural(m.conflicts, 'conflito encontrado', 'conflitos encontrados')}: as duas versões foram mantidas.`);
     } catch (e) {
       console.warn('sync', e);
@@ -2187,6 +2276,8 @@ async function boot() {
   renderAll();
   renderEditor();
   Drag.init();
+  Tabs.init();
+  Resize.init();
   await Sync.init();
   renderSyncChip();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
