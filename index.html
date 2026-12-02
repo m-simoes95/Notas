@@ -242,7 +242,19 @@ body.selecting .selbar{transform:none;opacity:1;pointer-events:auto}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   background-size:80%;background-position:center;background-repeat:no-repeat}
 .note-body ul.checklist > li.pop::before{transform:scale(1.25)}
-.note-body img{display:block;max-width:100%;height:auto;border-radius:10px;background:#fff;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.note-body img{display:block;max-width:100%;height:auto;border-radius:10px;background:#fff;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer;
+  transition:outline-color var(--dur-fast),box-shadow var(--dur-fast),width var(--dur) var(--ease);outline:3px solid transparent;outline-offset:3px}
+.note-body img:hover{box-shadow:0 0 0 1px var(--line-strong),0 2px 8px rgba(0,0,0,.18)}
+.note-body img.img-sel{box-shadow:none}
+.note-body img.w-s{width:33%}.note-body img.w-m{width:50%}.note-body img.w-l{width:75%}
+.ed-inner{position:relative}
+.img-bar{position:absolute;z-index:2;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;background:var(--modal);box-shadow:0 0 0 1px var(--line),0 4px 12px rgba(0,0,0,.22);animation:menuIn var(--dur-fast) var(--ease)}
+.img-bar .ib{min-width:34px;height:32px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:700;display:grid;place-items:center;transition:background var(--dur-fast),transform var(--dur-fast) var(--ease)}
+.img-bar .ib:hover{background:var(--hover)}
+.img-bar .ib:active{transform:scale(.92)}
+.img-bar .ib.on{background:var(--accent-soft,var(--hover));color:var(--accent)}
+.img-bar .ib.danger{color:var(--danger)}
+.img-bar .ib-sep{width:1px;height:20px;background:var(--line);margin:0 3px}
 .note-body a{color:var(--accent)}
 .note-body[contenteditable="false"]{opacity:.8}
 .ed-anim{animation:edIn var(--dur) var(--ease)}
@@ -496,6 +508,32 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 .more-search{margin:4px 6px 6px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);padding:0 10px;outline:0;width:calc(100% - 12px);font-size:14px}
 .more-search:focus{box-shadow:0 0 0 2px var(--accent)}
 
+
+.note-body img::selection{background:transparent}
+.note-body img.resizing{transition:none}
+.img-frame{position:absolute;z-index:2;pointer-events:none;border:1.5px solid var(--accent);border-radius:10px;transform-origin:50% 50%;animation:menuIn var(--dur-fast) var(--ease)}
+.img-frame .ih,.img-frame .ih-rot,.img-frame .ih-del{pointer-events:auto;touch-action:none}
+.img-frame .ih{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--pane);border:2px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform var(--dur-fast) var(--ease)}
+.img-frame .ih::before{content:"";position:absolute;inset:-11px;border-radius:50%}
+.img-frame .ih:hover{transform:scale(1.3)}
+.ih-nw{left:0;top:0;cursor:nwse-resize}.ih-n{left:50%;top:0;cursor:ns-resize}.ih-ne{left:100%;top:0;cursor:nesw-resize}
+.ih-e{left:100%;top:50%;cursor:ew-resize}.ih-se{left:100%;top:100%;cursor:nwse-resize}.ih-s{left:50%;top:100%;cursor:ns-resize}
+.ih-sw{left:0;top:100%;cursor:nesw-resize}.ih-w{left:0;top:50%;cursor:ew-resize}
+.ih-stem{position:absolute;left:50%;top:100%;width:1.5px;height:22px;margin-left:-.75px;background:var(--accent)}
+.ih-rot{position:absolute;left:50%;top:calc(100% + 22px);width:26px;height:26px;margin-left:-13px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;
+  cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform var(--dur-fast) var(--ease)}
+.ih-rot .icon{width:15px;height:15px;stroke-width:2.4}
+.ih-rot:hover{transform:scale(1.12)}
+.img-frame.rotating .ih-rot{cursor:grabbing}
+.img-frame.rotating .ih,.img-frame.rotating .ih-del{opacity:0}
+.ih-del{position:absolute;right:8px;top:8px;z-index:1;width:24px;height:24px;border-radius:50%;background:var(--danger);color:#fff;display:grid;place-items:center;
+  box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform var(--dur-fast) var(--ease)}
+.ih-del .icon{width:14px;height:14px;stroke-width:3}
+.ih-del:hover{transform:scale(1.12)}.ih-del:active{transform:scale(.9)}
+.img-pct{position:absolute;z-index:2;transform:translate(-50%,-50%);padding:3px 9px;border-radius:8px;background:var(--modal);color:var(--text);box-shadow:0 0 0 1px var(--line),0 2px 8px rgba(0,0,0,.25);
+  font-size:13px;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-fast)}
+.img-pct.on{opacity:1}
+@media (pointer:coarse){.img-frame .ih{width:18px;height:18px;margin:-9px 0 0 -9px}.ih-rot{width:32px;height:32px;margin-left:-16px}.ih-del{width:30px;height:30px}}
 
 </style>
 </head>
@@ -849,7 +887,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -915,6 +953,9 @@ function download(name, content, type) {
 /* ---------------- ícones ---------------- */
 const ICONS = {
   logo: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h4',
+  fitw: 'M3 5v14M21 5v14M7 12h10M10 9l-3 3l3 3M14 9l3 3l-3 3',
+  rot90: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5',
+  minus: 'M6 12h12',
   menu: 'M4 6h16M4 12h16M4 18h16',
   plus: 'M12 5v14M5 12h14',
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4.2-4.2',
@@ -1414,7 +1455,8 @@ async function saveNow() {
   const n = S.notes.get(Ed.id);
   if (!n || !Ed.body || n.deleted) return;
   const title = Ed.title.value;
-  let html = Ed.body.innerHTML.replace(/\u200B/g, '').replace(/<span class="[^"]*"><\/span>/g, '').trim();
+  let html = Ed.body.innerHTML.replace(/\u200B/g, '').replace(/<span class="[^"]*"><\/span>/g, '')
+    .replace(/ ?img-sel/g, '').replace(/ class=""/g, '').trim();
   if (/^(<p>)?(<br>)?(<\/p>)?$/i.test(html)) html = '';
   if (title === n.title && html === n.html) return;
   n.title = title; n.html = html; n.text = htmlToText(html);
@@ -1460,7 +1502,7 @@ async function discardIfEmpty(id) {
 function renderEditor({ anim = false } = {}) {
   const pane = $('#editor');
   const n = S.notes.get(S.open);
-  Ed.id = null; Ed.title = null; Ed.body = null;
+  Ed.id = null; Ed.title = null; Ed.body = null; selImg = null;
   if (!n || n.purged) {
     pane.replaceChildren(h('div', { class: 'ed-empty' }, h('div', {},
       h('div', { class: 'es-badge neutral' }, icon('notes')),
@@ -1482,6 +1524,7 @@ function renderEditor({ anim = false } = {}) {
   if (ro) title.readOnly = true;
   const body = h('div', { class: 'note-body', id: 'ed-body', contenteditable: ro ? 'false' : 'true', 'data-ph': 'Escreva aqui…', spellcheck: 'true' });
   body.innerHTML = n.html || '';
+  if (!ro) ensureCaretSpots(body);
   inner.append(title, h('div', { class: 'ed-meta', id: 'ed-meta' }, metaText(n)));
   if (!ro) inner.append(buildToolbar());
   inner.append(body);
@@ -1711,7 +1754,164 @@ function updateToolbar() {
   };
   for (const b of bar.querySelectorAll('[data-cmd]')) b.classList.toggle('on', !!st[b.dataset.cmd]);
 }
+/* ---------- imagens dentro da nota ----------
+   Clicar seleciona a imagem: aparece uma alça no canto para arrastar o tamanho e uma barrinha com
+   "largura total", baixar e excluir. Delete/Backspace também apagam. A largura fica salva em % da nota,
+   então a imagem mantém a proporção no PC e no celular. */
+let selImg = null;
+/* garante uma linha editável antes e depois de imagens que estão sozinhas, para sempre dar para pôr o cursor */
+function ensureCaretSpots(body) {
+  const isImgBlock = el => el && (el.tagName === 'IMG' || (el.tagName === 'P' && el.querySelector('img') && !el.textContent.trim() && el.querySelectorAll('img').length === el.childNodes.length - el.querySelectorAll('br').length));
+  if (!body.firstElementChild && body.textContent.trim() === '' && !body.querySelector('img')) return;
+  if (isImgBlock(body.lastElementChild) || body.lastChild?.nodeName === 'IMG') body.append(h('p', {}, h('br')));
+  if (isImgBlock(body.firstElementChild)) body.prepend(h('p', {}, h('br')));
+}
+const imgPct = img => { const m = /width:\s*([\d.]+)%/.exec(img.getAttribute('style') || ''); return m ? +m[1] : null; };
+function setImgWidth(img, pct) {
+  img.classList.remove('w-s', 'w-m', 'w-l');               // tamanhos antigos (v1.8 beta)
+  if (pct == null || pct >= 99.5) img.removeAttribute('style'); else img.style.width = (Math.round(pct * 10) / 10) + '%';
+}
+/* quadro de seleção estilo Samsung Notes: 8 alças (cantos e laterais), alça de girar embaixo e "–" para remover.
+   Todas as alças mantêm a proporção (a imagem nunca estica/achata). */
+const IMG_HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
+const visTop = () => { const tb = $('#toolbar'); return tb ? tb.getBoundingClientRect().bottom : ($('#ed-scroll')?.getBoundingClientRect().top || 0); };
+function placeImgTools() {
+  const img = selImg, fr = $('#img-frame'), bar = $('#img-bar'); if (!img || !fr) return;
+  const inner = img.closest('.ed-inner'); if (!inner) return;
+  const ir = img.getBoundingClientRect(), pr = inner.getBoundingClientRect();
+  if (!fr.classList.contains('rotating')) {
+    Object.assign(fr.style, { left: (ir.left - pr.left) + 'px', top: (ir.top - pr.top) + 'px', width: ir.width + 'px', height: ir.height + 'px' });
+    // alças das laterais acompanham o trecho visível da imagem (imagem alta não esconde a alça)
+    const vTop = Math.max(ir.top, visTop()), vBot = Math.min(ir.bottom, ($('#ed-scroll') || inner).getBoundingClientRect().bottom);
+    const mid = (vBot > vTop ? (vTop + vBot) / 2 : (ir.top + ir.bottom) / 2) - ir.top;
+    fr.querySelectorAll('.ih-e,.ih-w').forEach(el => el.style.top = mid + 'px');
+    // "–" de remover: no canto de cima, mas sempre visível (desce junto se o topo da imagem sumiu da tela)
+    const del = fr.querySelector('.ih-del'); if (del) del.style.top = Math.max(8, Math.min(visTop() + 8 - ir.top, ir.height - 32)) + 'px';
+  }
+  if (bar) {
+    bar.style.left = Math.max(0, Math.min(ir.left - pr.left + ir.width / 2 - bar.offsetWidth / 2, inner.clientWidth - bar.offsetWidth)) + 'px';
+    // acima da imagem; se não couber (topo escondido), fica logo abaixo da barra de ferramentas, por cima da imagem
+    const above = ir.top - bar.offsetHeight - 14;
+    bar.style.top = (above >= visTop() + 4 ? above : Math.min(visTop() + 10, ir.bottom - bar.offsetHeight - 10)) - pr.top + 'px';
+    bar.querySelector('.ib-fit')?.classList.toggle('on', imgPct(img) == null);
+  }
+  const tip = $('#img-pct');
+  if (tip && !fr.classList.contains('rotating')) { tip.style.left = (ir.left - pr.left + ir.width / 2) + 'px'; tip.style.top = (ir.top - pr.top + Math.min(ir.height / 2, 60)) + 'px'; }
+}
+function selectImage(img) {
+  deselectImage();
+  selImg = img; img.classList.add('img-sel');
+  // cursor logo depois da imagem (sem a pintura azul de seleção do navegador)
+  const s = getSelection(); const r = document.createRange(); r.setStartAfter(img); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+  const inner = img.closest('.ed-inner'); if (!inner) return;
+  const keep = el => { el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); return el; };
+  const bar = keep(h('div', { class: 'img-bar', id: 'img-bar' },
+    keep(h('button', { class: 'ib', title: 'Girar 90°', onclick: () => rotateImage(img, 90) }, icon('rot90', 'icon sm'))),
+    keep(h('button', { class: 'ib ib-fit', title: 'Largura total da nota', onclick: () => { setImgWidth(img, null); saveDebounced(); requestAnimationFrame(placeImgTools); } }, icon('fitw', 'icon sm'))),
+    keep(h('button', { class: 'ib', title: 'Baixar a imagem', onclick: () => downloadImage(img) }, icon('download', 'icon sm')))));
+  const tip = h('span', { class: 'img-pct', id: 'img-pct' });
+  const fr = h('div', { class: 'img-frame', id: 'img-frame' },
+    ...Object.keys(IMG_HANDLES).map(k => h('div', { class: 'ih ih-' + k, 'data-h': k, title: 'Arraste para mudar o tamanho' })),
+    h('div', { class: 'ih-stem' }),
+    h('div', { class: 'ih-rot', title: 'Arraste para girar' }, icon('rot90', 'icon')),
+    keep(h('button', { class: 'ih-del', title: 'Remover a imagem (Delete)', onclick: () => deleteImage(img) }, icon('minus', 'icon'))));
+  // redimensionar
+  fr.querySelectorAll('.ih').forEach(hd => hd.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
+    const [sx, sy] = IMG_HANDLES[hd.dataset.h];
+    const full = Ed.body.clientWidth, x0 = e.clientX, y0 = e.clientY, b0 = img.getBoundingClientRect(), ratio = b0.width / b0.height;
+    fr.classList.add('drag'); tip.classList.add('on'); img.classList.add('resizing');
+    const move = ev => {
+      const dW = sx * (ev.clientX - x0), dH = sy * (ev.clientY - y0) * ratio;
+      const d = !sy ? dW : !sx ? dH : (Math.abs(dW) > Math.abs(dH) ? dW : dH);
+      let pct = Math.max(8, Math.min(100, (b0.width + d) / full * 100));
+      for (const snap of [25, 33.3, 50, 66.7, 75, 100]) if (Math.abs(pct - snap) < 1.5) pct = snap;   // "ímã" nos tamanhos comuns
+      setImgWidth(img, pct); tip.textContent = Math.round(pct) + '%'; placeImgTools();
+    };
+    const up = () => { hd.removeEventListener('pointermove', move); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+      fr.classList.remove('drag'); tip.classList.remove('on'); img.classList.remove('resizing'); saveDebounced(); placeImgTools(); };
+    hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  }));
+  // girar: arrasta a bolinha de baixo; prende em 0/90/180/270
+  const rot = fr.querySelector('.ih-rot');
+  rot.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); rot.setPointerCapture(e.pointerId);
+    const b = img.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const a0 = Math.atan2(e.clientY - cy, e.clientX - cx); let deg = 0;
+    fr.classList.add('rotating', 'drag'); tip.classList.add('on'); img.classList.add('resizing');
+    const move = ev => {
+      deg = (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI;
+      deg = ((Math.round(deg) % 360) + 360) % 360;
+      for (const q of [0, 90, 180, 270, 360]) if (Math.abs(deg - q) < 6) deg = q % 360;
+      // prévia: gira e encolhe para caber na largura da nota (imagem alta deitada não invade a tela)
+      const rad = deg * Math.PI / 180, rw = Math.abs(b.width * Math.cos(rad)) + Math.abs(b.height * Math.sin(rad));
+      const sc = Math.min(1, Ed.body.clientWidth / rw), tx = Math.max(0, (rw * sc - b.width) / 2);   // empurra para não sair pela esquerda
+      img.style.transform = fr.style.transform = `translateX(${tx.toFixed(1)}px) rotate(${deg}deg) scale(${sc.toFixed(3)})`;
+      tip.textContent = (deg > 180 ? deg - 360 : deg) + '°';
+    };
+    const up = async () => { rot.removeEventListener('pointermove', move); rot.removeEventListener('pointerup', up); rot.removeEventListener('pointercancel', up);
+      img.style.transform = fr.style.transform = ''; if (!img.getAttribute('style')) img.removeAttribute('style');
+      fr.classList.remove('rotating', 'drag'); tip.classList.remove('on'); img.classList.remove('resizing');
+      if (deg) await rotateImage(img, deg); else placeImgTools(); };
+    rot.addEventListener('pointermove', move); rot.addEventListener('pointerup', up); rot.addEventListener('pointercancel', up);
+  });
+  inner.append(fr, bar, tip);
+  if (!img._tl) { img._tl = true; img.addEventListener('transitionend', () => { if (selImg === img) placeImgTools(); }); }
+  placeImgTools();
+}
+/* gira "de verdade" (redesenha os pixels), para o texto em volta se ajustar ao novo formato */
+async function rotateImage(img, deg) {
+  if (!((deg % 360 + 360) % 360)) return;
+  try {
+    if (!img.complete) await new Promise(r => img.onload = r);
+    const w = img.naturalWidth, hh = img.naturalHeight, rad = deg * Math.PI / 180;
+    const W = Math.round(Math.abs(w * Math.cos(rad)) + Math.abs(hh * Math.sin(rad))), H = Math.round(Math.abs(w * Math.sin(rad)) + Math.abs(hh * Math.cos(rad)));
+    const mime = /^data:image\/png/.test(img.src) ? 'image/png' : 'image/jpeg';
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    if (mime === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); }
+    x.translate(W / 2, H / 2); x.rotate(rad); x.drawImage(img, -w / 2, -hh / 2);
+    const disp = img.getBoundingClientRect().width / w;                  // mantém a mesma escala na tela
+    const url = c.toDataURL(mime, 0.92);
+    img.classList.add('resizing');                                        // sem animação, para o quadro acompanhar na hora
+    await new Promise(r => { img.onload = r; img.src = url; });
+    img.onload = null;
+    setImgWidth(img, W * disp / Ed.body.clientWidth * 100);
+    placeImgTools(); img.classList.remove('resizing');
+    saveDebounced();
+  } catch { toast('Não deu para girar esta imagem'); }
+}
+function deselectImage() {
+  $('#img-bar')?.remove(); $('#img-frame')?.remove(); $('#img-pct')?.remove();
+  if (selImg) { selImg.classList.remove('img-sel', 'resizing'); if (!selImg.className) selImg.removeAttribute('class'); }
+  selImg = null;
+}
+function deleteImage(img) {
+  const s = getSelection(); const r = document.createRange();
+  const block = img.parentElement && img.parentElement !== Ed.body && img.parentElement.tagName === 'P' && !img.parentElement.textContent.trim() && img.parentElement.querySelectorAll('img').length === 1 ? img.parentElement : img;
+  deselectImage();
+  r.selectNode(block); s.removeAllRanges(); s.addRange(r);
+  document.execCommand('delete');              // pelo comando do navegador, para o Ctrl+Z desfazer
+  ensureCaretSpots(Ed.body);
+  saveDebounced();
+}
+function downloadImage(img) {
+  const m = /^data:image\/(\w+)/.exec(img.src || ''); const ext = m ? (m[1] === 'jpeg' ? 'jpg' : m[1]) : 'png';
+  const a = h('a', { href: img.src, download: `${today()} - ${(Ed.title?.value || 'Imagem').replace(/[\\/:*?"<>|]/g, '').trim() || 'Imagem'}.${ext}` });
+  document.body.append(a); a.click(); a.remove();
+}
 function bindBody(body) {
+  body.addEventListener('click', e => {
+    if (e.target.tagName === 'IMG') { e.preventDefault(); selectImage(e.target); }
+    else if (selImg) deselectImage();
+  });
+  body.addEventListener('keydown', e => {
+    if (!selImg) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteImage(selImg); }
+    else if (e.key === 'Escape') { e.preventDefault(); deselectImage(); }
+    else if (!e.ctrlKey && !e.metaKey) deselectImage();
+  }, true);
+  body.addEventListener('dragstart', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
+  $('#ed-scroll')?.addEventListener('scroll', () => { if (selImg) placeImgTools(); }, { passive: true });
   body.addEventListener('input', e => {
     if (body.querySelector('font')) normalizeMarks(body);
     if (e.inputType === 'insertParagraph') {
@@ -1757,7 +1957,7 @@ function bindBody(body) {
 document.addEventListener('selectionchange', () => { if (Ed.body) updateToolbar(); });
 
 /* limpeza de HTML colado */
-const ALLOWED = { SPAN: ['class'], P: [], BR: [], B: [], STRONG: [], I: [], EM: [], U: [], S: [], STRIKE: [], DEL: [], H2: [], H3: [], UL: ['class'], OL: [], LI: ['data-checked'], IMG: ['src'], A: ['href'], BLOCKQUOTE: [], MARK: [] };
+const ALLOWED = { SPAN: ['class'], P: [], BR: [], B: [], STRONG: [], I: [], EM: [], U: [], S: [], STRIKE: [], DEL: [], H2: [], H3: [], UL: ['class'], OL: [], LI: ['data-checked'], IMG: ['src', 'class', 'style'], A: ['href'], BLOCKQUOTE: [], MARK: [] };
 const RENAME = { DIV: 'P', H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3' };
 const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'NOSCRIPT', 'TEMPLATE', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'FORM']);
 function sanitize(html) {
@@ -1773,7 +1973,12 @@ function sanitize(html) {
       const allowed = ALLOWED[el.tagName];
       if (!allowed) { el.replaceWith(...el.childNodes); continue; }
       for (const a of [...el.attributes]) if (!allowed.includes(a.name)) el.removeAttribute(a.name);
-      if (el.tagName === 'IMG' && !/^(data:image\/|https:)/i.test(el.getAttribute('src') || '')) el.remove();
+      if (el.tagName === 'IMG' && !/^(data:image\/|https:)/i.test(el.getAttribute('src') || '')) { el.remove(); continue; }
+      if (el.tagName === 'IMG') {
+        const k = [...el.classList].filter(c => /^w-(s|m|l)$/.test(c)); if (k.length) el.className = k.join(' '); else el.removeAttribute('class');
+        const w = /^\s*width:\s*(\d{1,3}(?:\.\d)?)%;?\s*$/.exec(el.getAttribute('style') || '');   // só largura em %
+        if (w && +w[1] >= 5 && +w[1] <= 100) el.setAttribute('style', `width: ${w[1]}%;`); else el.removeAttribute('style');
+      }
       if (el.tagName === 'A' && !/^https?:/i.test(el.getAttribute('href') || '')) el.removeAttribute('href');
       if (el.tagName === 'UL' && el.getAttribute('class') !== 'checklist') el.removeAttribute('class');
       if (el.tagName === 'SPAN') {
