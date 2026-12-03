@@ -535,6 +535,15 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 .img-pct.on{opacity:1}
 @media (pointer:coarse){.img-frame .ih{width:18px;height:18px;margin:-9px 0 0 -9px}.ih-rot{width:32px;height:32px;margin-left:-16px}.ih-del{width:30px;height:30px}}
 
+.moved{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.moved-card{max-width:420px;width:100%;padding:32px 28px;border-radius:20px;background:var(--pane);box-shadow:0 0 0 1px var(--line),var(--shadow);text-align:center;display:grid;gap:14px;justify-items:center;animation:menuIn var(--dur) var(--ease)}
+.moved-badge{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--accent);color:#fff}
+.moved-badge .icon{width:28px;height:28px}
+.moved h1{font-size:21px;margin:4px 0 0}
+.moved p{margin:0;color:var(--muted);line-height:1.5}
+.moved code{padding:6px 12px;border-radius:9px;background:var(--surface2);font-size:14px}
+.moved .btn{margin-top:6px;width:100%;justify-content:center}
+
 </style>
 </head>
 <body>
@@ -887,7 +896,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1067,7 +1076,7 @@ const hasContent = n => !!((n.title || '').trim() || (n.text || '').trim() || /<
 /* ---------------- gravação ---------------- */
 const Store = {
   async load() {
-    await DB.open();
+    if (!DB.db) await DB.open();
     for (const f of await DB.all('folders')) S.folders.set(f.id, f);
     for (const n of await DB.all('notes')) S.notes.set(n.id, n);
   },
@@ -2321,6 +2330,7 @@ const Cryp = {
 };
 
 /* ---------------- Google Drive (pasta oculta do app) ---------------- */
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 function authErr() { const e = new Error('Reconecte ao Google'); e.auth = true; return e; }
 const Drive = {
   gisLoaded: null,
@@ -2333,17 +2343,60 @@ const Drive = {
     });
   },
   tok() { const t = Prefs.get('tok', null); return t && t.exp > now() + 60000 ? t.token : null; },
+  saveTok(token, expiresIn) {
+    Prefs.set('tok', { token, exp: now() + (+expiresIn || 3600) * 1000 }); Prefs.set('consented', true); Prefs.set('silentFail', null);
+    if (!Prefs.get('gEmail', '')) this.fetchEmail(token);
+  },
+  // e-mail da conta (só para o Google não perguntar "qual conta?" na renovação automática)
+  async fetchEmail(token) {
+    try {
+      const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } });
+      if (r.ok) { const e = (await r.json()).user?.emailAddress; if (e) Prefs.set('gEmail', e); }
+    } catch { }
+  },
+  /* ---- renovação discreta do login ----
+     O token do Google dura 1 h e, sem servidor, não há como renová-lo escondido. Em vez da janelinha (popup),
+     o app vai ao Google na mesma tela com prompt=none: se a conta continua logada, o Google devolve um token novo
+     na hora, sem perguntar nada, e o app volta para a mesma nota. Só quando o app abre ou volta do segundo plano. */
+  redirectUri() { return new URL('./', location.href).href; },
+  canSilent() {
+    return (location.protocol === 'https:' || location.hostname === 'localhost') && Prefs.get('silentOK', true) && Sync.enabled() && !!Sync.clientId() && Prefs.get('consented', false)
+      && navigator.onLine && !this.tok() && now() - Prefs.get('silentAt', 0) > 10 * 60000;
+  },
+  silentRenew() {
+    const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { sessionStorage.setItem('notas.oauthState', state); sessionStorage.setItem('notas.ret', JSON.stringify({ open: S.open, view: S.view })); } catch { return false; }
+    Prefs.set('silentAt', now());
+    const q = new URLSearchParams({ client_id: Sync.clientId(), redirect_uri: this.redirectUri(), response_type: 'token', scope: DRIVE_SCOPE,
+      prompt: 'none', include_granted_scopes: 'true', state });
+    const hint = Prefs.get('gEmail', ''); if (hint) q.set('login_hint', hint);
+    this.go('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+    return true;
+  },
+  go(url) { location.replace(url); },
+  // volta do Google: lê o token do endereço (#access_token=…), confere o "state" e limpa o endereço
+  handleReturn() {
+    if (!/[#&](access_token|error)=/.test(location.hash)) return null;
+    const p = new URLSearchParams(location.hash.slice(1)); let expect = null;
+    try { expect = sessionStorage.getItem('notas.oauthState'); sessionStorage.removeItem('notas.oauthState'); } catch { }
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!expect || p.get('state') !== expect) return null;
+    if (p.get('access_token')) { this.saveTok(p.get('access_token'), p.get('expires_in')); return 'ok'; }
+    Prefs.set('silentFail', p.get('error') || 'erro');
+    return 'fail';
+  },
   async getToken(interactive) {
     const t = this.tok(); if (t) return t;
     if (!interactive) throw authErr();
     if (!/^https:|^http:\/\/localhost/.test(location.href)) throw new Error('O login do Google só funciona com o app aberto pelo endereço https (GitHub Pages), não direto do arquivo.');
     await this.loadGIS();
     return new Promise((res, rej) => {
+      const hint = Prefs.get('gEmail', '');
       const tc = google.accounts.oauth2.initTokenClient({
-        client_id: Sync.clientId(), scope: 'https://www.googleapis.com/auth/drive.appdata',
+        client_id: Sync.clientId(), scope: DRIVE_SCOPE, ...(hint ? { login_hint: hint } : {}),
         callback: r => {
           if (r.error) return rej(new Error(r.error_description || r.error));
-          Prefs.set('tok', { token: r.access_token, exp: now() + (r.expires_in || 3600) * 1000 }); Prefs.set('consented', true);
+          this.saveTok(r.access_token, r.expires_in);
           res(r.access_token);
         },
         error_callback: err => rej(new Error(err?.type === 'popup_closed' ? 'Login cancelado.' : (err?.message || 'Falha no login do Google.')))
@@ -2424,7 +2477,13 @@ const Sync = {
   async init() {
     this.backend = this.backend || Drive;
     setInterval(() => { if (document.visibilityState === 'visible') this.sync(false); }, 90000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.sync(false); else { saveDebounced.flush(); } });
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible') { hiddenAt = now(); saveDebounced.flush(); return; }
+      // voltou depois de um tempo e o login venceu → renova pelo Google na mesma tela, sem janelinha
+      if (hiddenAt && now() - hiddenAt > 2 * 60000 && this.key && this.backend === Drive && Drive.canSilent()) { await saveDebounced.flush(); if (Drive.silentRenew()) return; }
+      this.sync(false);
+    });
     window.addEventListener('online', () => this.sync(false));
     if (!this.enabled()) { this.set('off'); return; }
     this.key = await DB.get('meta', 'syncKey'); this.salt = await DB.get('meta', 'syncSalt');
@@ -2775,15 +2834,43 @@ function bindUI() {
   });
 }
 
+/* O endereço mudou de /Notas/ para /notas/ (v1.9). O app instalado pelo endereço antigo continua abrindo a cópia
+   guardada; quando o endereço novo existir, ele mostra o aviso em vez do app. Os dados (IndexedDB) são do site
+   inteiro, então o app novo já abre com as mesmas notas. */
+const NEW_HOME = 'https://m-simoes95.github.io/notas/';
+async function movedAway() {
+  if (location.hostname !== 'm-simoes95.github.io' || !/^\/Notas(\/|$)/.test(location.pathname)) return false;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(NEW_HOME + 'manifest.webmanifest?c=' + Date.now(), { cache: 'no-store', signal: ctl.signal }); clearTimeout(t);
+    return r.ok;
+  } catch { return false; }
+}
+function showMoved() {
+  document.body.replaceChildren(h('div', { class: 'moved' },
+    h('div', { class: 'moved-card' },
+      h('div', { class: 'moved-badge' }, icon('logo', 'icon')),
+      h('h1', {}, 'O Notas mudou de endereço'),
+      h('p', {}, 'Suas notas continuam aqui e no Google Drive. Abra o endereço novo, instale o app por lá e depois desinstale este.'),
+      h('code', {}, NEW_HOME.replace('https://', '')),
+      h('button', { class: 'btn primary', onclick: () => { location.href = NEW_HOME; } }, 'Abrir o endereço novo'))));
+}
 async function boot() {
   applyTheme(); applyFs(); applyMotion();
+  if (await movedAway()) { showMoved(); return; }
+  const back = Drive.handleReturn();
+  // abriu com o login vencido: renova antes de montar a tela (sem janelinha nem clique)
+  if (!back && Drive.canSilent()) { await DB.open(); if (await DB.get('meta', 'syncKey') && Drive.silentRenew()) return; }
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { }
   bindUI();
   await Store.load();
   if (S.view !== 'all' && S.view !== 'trash' && !liveFolder(S.view)) S.view = 'all';
   await purgeOldTrash();
+  let ret = null; try { ret = JSON.parse(sessionStorage.getItem('notas.ret') || 'null'); sessionStorage.removeItem('notas.ret'); } catch { }
+  if (back && ret?.view && (ret.view === 'all' || ret.view === 'trash' || liveFolder(ret.view))) S.view = ret.view;
   renderAll();
   renderEditor();
+  if (back && ret?.open && S.notes.get(ret.open) && !S.notes.get(ret.open).deleted) openNote(ret.open);
   Drag.init();
   Tabs.init();
   Resize.init();
