@@ -88,7 +88,7 @@ input,select,textarea{font:inherit;color:inherit}
 
 /* ================= Sidebar ================= */
 .brand{display:flex;align-items:center;gap:10px;padding:8px 8px 14px;font-weight:800;font-size:20px;letter-spacing:-.2px}
-.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.brand .logo{width:30px;height:30px;border-radius:9px;display:block;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .side-scroll{flex:1;overflow:auto;min-height:0;padding-bottom:12px;scrollbar-width:thin}
 .row{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 8px 0 calc(10px + var(--depth,0) * 16px);
   border-radius:12px;cursor:pointer;user-select:none;position:relative;
@@ -215,7 +215,7 @@ body.selecting .selbar{transform:none;opacity:1;pointer-events:auto}
 .spacer{flex:1}
 .ed-scroll{flex:1;overflow:auto;min-height:0;scrollbar-width:thin}
 .ed-inner{max-width:780px;margin:0 auto;padding:8px 28px 120px}
-.ed-title{width:100%;border:0;outline:0;background:transparent;font-size:calc(var(--note-fs) * 1.6);font-weight:800;letter-spacing:-.4px;padding:10px 0 2px;color:var(--text)}
+.ed-title{width:100%;border:0;outline:0;background:transparent;font-size:26px;font-weight:800;letter-spacing:-.4px;padding:10px 0 2px;color:var(--text)}
 .ed-title::placeholder{color:var(--muted);opacity:.6}
 .ed-meta{font-size:12.5px;color:var(--muted);padding-bottom:10px}
 .toolbar{position:sticky;top:0;z-index:3;display:flex;gap:2px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
@@ -338,7 +338,10 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 
 /* ================= Celular ================= */
 @media (max-width:860px){
-  #app{display:block;position:relative;height:100vh;height:100dvh;overflow:hidden}
+  /* preso na área visível: no navegador (sem instalar) as barras de cima/baixo do Brave/Chrome encolhem a tela,
+     e 100dvh às vezes conta a área atrás da barra de baixo, escondendo o "+" e o fim da lista */
+  #app{display:block;position:fixed;inset:0;height:auto;overflow:hidden}
+  .fab{bottom:calc(22px + env(safe-area-inset-bottom))}
   .listpane{position:absolute;inset:0;border-right:0;transition:transform var(--dur) var(--ease),filter var(--dur) var(--ease)}
   .editorpane{position:absolute;inset:0;z-index:20;transform:translateX(100%);transition:transform var(--dur) var(--ease);box-shadow:-10px 0 30px rgba(0,0,0,.12);visibility:hidden}
   body.note-open .editorpane{transform:none;visibility:visible}
@@ -403,7 +406,7 @@ body.dragging-any, body.dragging-any *{cursor:grabbing!important;user-select:non
 @media (max-width:520px){.set-grid{grid-template-columns:1fr;gap:0}}
 
 /* alças para redimensionar as colunas (PC) */
-#app{position:relative}
+@media (min-width:861px){#app{position:relative}}
 .resizer{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;z-index:15;cursor:col-resize;touch-action:none}
 .resizer::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;border-radius:1px;background:transparent;transition:background var(--dur-fast) var(--ease)}
 .resizer:hover::after{background:var(--line-strong)}
@@ -544,12 +547,22 @@ body.resizing .listpane,body.resizing .sidebar,body.resizing .editorpane{transit
 .moved code{padding:6px 12px;border-radius:9px;background:var(--surface2);font-size:14px}
 .moved .btn{margin-top:6px;width:100%;justify-content:center}
 
+/* aba do Brave no celular: espaço da barra de baixo do navegador */
+@media (max-width:860px){
+  html.brave-tab{--bb:56px}
+  html.brave-tab #app,html.brave-tab .sidebar,html.brave-tab .overlay,html.brave-tab .scrim{bottom:var(--bb)}
+  html.brave-tab .toast-host{bottom:calc(92px + var(--bb))}
+}
+
+/* título com tamanho fixo: o A−/A+ mexe só no texto da nota */
+@media (max-width:860px){.ed-title{font-size:23px}}
+
 </style>
 </head>
 <body>
 <div id="app">
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><div class="logo" data-icon="logo"></div>Notas</div>
+    <div class="brand"><img class="logo" src="icon-v2-192.png" alt="">Notas</div>
     <div class="side-scroll">
       <div id="nav"></div>
       <div class="sec-head" data-drop-folder="__root"><span>Pastas</span><button class="btn-i" id="btn-new-folder" title="Nova pasta" data-icon="folderPlus"></button></div>
@@ -896,7 +909,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.11';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -2865,7 +2878,14 @@ function showMoved() {
       h('code', {}, NEW_HOME.replace('https://', '')),
       h('button', { class: 'btn primary', onclick: () => { location.href = NEW_HOME; } }, 'Abrir o endereço novo'))));
 }
+/* Brave no celular, aberto como site (não instalado): a barra de baixo do Brave fica POR CIMA da página
+   (não encolhe a área do site), escondendo o "+" e o rodapé do menu. Reserva esse espaço. */
+function detectBrowserBars() {
+  const tab = matchMedia('(display-mode: browser)').matches && matchMedia('(pointer: coarse)').matches;
+  document.documentElement.classList.toggle('brave-tab', !!(tab && navigator.brave));
+}
 async function boot() {
+  detectBrowserBars();
   applyTheme(); applyFs(); applyMotion();
   if (await movedAway()) { showMoved(); return; }
   const back = Drive.handleReturn();
