@@ -909,7 +909,7 @@ if (typeof module !== 'undefined') module.exports = Importer;
 /* =====================================================================
    Notas v1 — bloco de notas em arquivo único, sincronizado pelo Google Drive
    ===================================================================== */
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.12';
 // Cole aqui o ID do cliente OAuth do Google para não precisar digitá-lo em cada aparelho:
 const GOOGLE_CLIENT_ID = '735451899146-3afp3ddhk0m98fseful7cfo2obui2rbq.apps.googleusercontent.com';
 const KNOWN_TAGS = ['ECLA', 'RGD'];          // prefixos que voltam a ter colchetes na importação: "ECLA ..." → "[ECLA] ..."
@@ -1952,11 +1952,17 @@ function bindBody(body) {
     }
     saveDebounced();
   });
+  // a caixinha ocupa só a 1ª linha do item: clique/toque na margem de uma linha de baixo (ex.: linha vazia dentro do item) não marca
+  const onCheckbox = (li, x, y) => {
+    const cs = getComputedStyle(li), r = li.getBoundingClientRect();
+    const pad = parseFloat(cs.paddingLeft) || 28;
+    const line = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 16) * 1.6;
+    return x - r.left <= pad && y - r.top <= line + 2;
+  };
   body.addEventListener('pointerdown', e => {          // marcar/desmarcar tarefa tocando na caixinha
     const li = e.target.closest?.('ul.checklist > li');
     if (!li || !body.contains(li)) return;
-    const pad = parseFloat(getComputedStyle(li).paddingLeft) || 28;
-    if (e.clientX - li.getBoundingClientRect().left > pad) return;
+    if (!onCheckbox(li, e.clientX, e.clientY)) return;
     e.preventDefault();
     li.setAttribute('data-checked', li.getAttribute('data-checked') === 'true' ? 'false' : 'true');
     li.classList.add('pop'); setTimeout(() => li.classList.remove('pop'), 220);
@@ -1964,8 +1970,7 @@ function bindBody(body) {
   });
   body.addEventListener('touchstart', e => {           // evita abrir o teclado ao tocar na caixinha
     const li = e.target.closest?.('ul.checklist > li'); if (!li) return;
-    const pad = parseFloat(getComputedStyle(li).paddingLeft) || 28;
-    if (e.touches[0].clientX - li.getBoundingClientRect().left <= pad) e.preventDefault();
+    if (onCheckbox(li, e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault();
   }, { passive: false });
   body.addEventListener('keydown', e => {
     if (e.key === 'Tab' && closestIn(selNode(), 'li')) { e.preventDefault(); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); saveDebounced(); }
